@@ -43,7 +43,7 @@ export default function ProductCatalog({
 
       <div className="space-y-4">
         {/* Catalog Header */}
-        <div className="flex justify-between items-center gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-extrabold text-zinc-100 flex items-center gap-2 relative">
               <ShoppingBag className="w-4 h-4 text-[#D4AF37]" />

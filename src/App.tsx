@@ -1642,7 +1642,7 @@ export default function App() {
           )}
 
           {currentTab === 'settings' && (
-            <div className="space-y-6 max-w-3xl anim-fade-in" id="settings-tab">
+            <div className="space-y-6 w-full anim-fade-in" id="settings-tab">
               <div className="border-b border-white/10 pb-4">
                 <h2 className="text-xl font-bold text-zinc-100 font-display flex items-center gap-2">
                   <Sliders className="w-5 h-5 text-[#D4AF37]" />
@@ -1684,7 +1684,7 @@ export default function App() {
                   <div>
                     <h3 className="text-sm font-semibold text-zinc-100">Kategori Keanggotaan (Loyalty Tiers)</h3>
                     <p className="text-sm text-zinc-300 leading-relaxed mt-2 font-normal">
-                      Otomatisasi dijalankan di server Supabase via database trigger dari tabel <code>transactions</code> ketika berstatus **'Done'**:
+                      Otomatisasi dijalankan di server Supabase via database trigger dari tabel <code>transactions</code> ketika berstatus <strong className="text-zinc-100">'Done'</strong>:
                     </p>
                     <ul className="text-sm mt-3 space-y-2 list-disc list-inside font-normal text-zinc-300">
                       <li><strong className="font-semibold text-zinc-100">Silver:</strong> Default tanpa minimal kriteria</li>
@@ -1693,7 +1693,7 @@ export default function App() {
                     </ul>
                   </div>
 
-                  <div className="bg-[#0F1012] border border-white/10 text-zinc-300 text-xs font-mono p-2.5 rounded-lg leading-relaxed mt-2 max-h-24 overflow-y-auto">
+                  <div className="bg-[#161B1A] border border-white/10 text-[#F2F0EB] text-xs font-mono p-2.5 rounded-lg leading-relaxed mt-2 max-h-24 overflow-y-auto">
                     -- Supabase Trigger code in triggers.sql<br />
                     CREATE TRIGGER trg_on_transaction_finished<br />
                     AFTER INSERT OR UPDATE ON transactions...
@@ -1790,12 +1790,12 @@ export default function App() {
                   <Info className="w-4 h-4 text-[#D4AF37]" />
                   <span className="font-semibold text-xs uppercase tracking-wide">Developer &amp; QA Walkthrough Guide:</span>
                 </div>
-                <div className="text-sm font-normal text-zinc-300 leading-relaxed space-y-1">
-                  <p>1. **Uji Kasus Offline:** Matikan jaringan dengan memilih tombol **OFFLINE** di kanan atas.</p>
-                  <p>2. **Proses POS Transaksi:** Pilih menu Terminal POS, isi keranjang, select Pembayaran **Opsi B (Bukti Transfer)**.</p>
-                  <p>3. **Uji Komperesor Berkas:** Unggah foto acak pada input berkas. Utilitas visual akan menampilkan kompresi instan dari foto asli (misal 5MB) berukuran super kecil (112KB), di bawah batas standar **&lt; 150KB**!</p>
-                  <p>4. **Selesaikan Transaksi:** Selesaikan dan cetak struk. Transaksi akan langsung masuk ke tabel IndexedDB.</p>
-                  <p>5. **Kembali Online:** Klik tombol **ONLINE**. Tonton sinkronisasi FIFO instan, total omset bertambah, dan loyalty tier pemilik dihitung ulang secara otomatis berkat database triggers!</p>
+                <div className="text-sm font-normal text-zinc-300 leading-relaxed space-y-1.5">
+                  <p>1. <strong className="text-zinc-100">Uji Kasus Offline:</strong> Matikan jaringan untuk menguji mode offline.</p>
+                  <p>2. <strong className="text-zinc-100">Proses POS Transaksi:</strong> Pilih menu Terminal POS, isi keranjang, lalu pilih pembayaran <strong className="text-zinc-100">Opsi B (Bukti Transfer)</strong>.</p>
+                  <p>3. <strong className="text-zinc-100">Uji Kompresor Berkas:</strong> Unggah foto struk pada input berkas. Utilitas akan mengompres foto di bawah batas standar <strong className="text-zinc-100">&lt; 150KB</strong>.</p>
+                  <p>4. <strong className="text-zinc-100">Selesaikan Transaksi:</strong> Selesaikan dan cetak struk. Transaksi akan masuk ke antrean lokal IndexedDB.</p>
+                  <p>5. <strong className="text-zinc-100">Kembali Online:</strong> Aktifkan jaringan kembali untuk melihat sinkronisasi FIFO otomatis dan pembaruan rekap omset.</p>
                 </div>
               </div>
 

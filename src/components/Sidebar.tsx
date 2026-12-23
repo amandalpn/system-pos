@@ -7,12 +7,12 @@ import {
   Plus, 
   User, 
   LogOut,
-  Scissors,
   LayoutDashboard,
   ChevronRight,
   X,
   ListOrdered
 } from 'lucide-react';
+import NoirCutLogo from './NoirCutLogo';
 
 interface SidebarProps {
   currentTab: string;
@@ -69,8 +69,8 @@ export default function Sidebar({
         <div className="flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5">
             {/* Logo Icon */}
-            <div className="w-9 h-9 rounded-xl bg-[#D4AF37] flex items-center justify-center shadow-[0_4px_16px_rgba(212,175,55,0.3)] flex-shrink-0">
-              <Scissors className="w-4 h-4 text-[#0F1012]" />
+            <div className="w-9 h-9 rounded-xl bg-[#161B1A] border border-[#D8BFA0]/30 flex items-center justify-center flex-shrink-0">
+              <NoirCutLogo className="w-6 h-6 text-[#D8BFA0]" />
             </div>
             <div>
               <h1 className="text-base font-extrabold text-zinc-100 tracking-tight leading-none">Noir Cut</h1>

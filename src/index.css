@@ -149,8 +149,10 @@ html.light .text-zinc-200 {
 
 html.dark .text-zinc-300,
 html.dark .text-zinc-400,
+html.dark .text-zinc-500,
 html.light .text-zinc-300,
-html.light .text-zinc-400 {
+html.light .text-zinc-400,
+html.light .text-zinc-500 {
   color: var(--nc-text-muted) !important;
 }
 

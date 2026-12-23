@@ -63,21 +63,21 @@ export default function CartPanel({
   updateCartItemCapster,
 }: CartPanelProps) {
   
-  // Get dynamic loyalty tier badge classes
+  // Get dynamic loyalty tier badge classes (theme-aware contrast in Light & Dark Mode)
   const getTierGradient = (tier: string) => {
     switch (tier) {
       case 'Platinum':
-        return 'from-slate-200 to-zinc-400 text-zinc-900 border border-zinc-300';
+        return 'bg-gradient-to-r from-slate-200 to-zinc-300 text-[#161B1A] border border-slate-300';
       case 'Gold':
-        return 'from-amber-300 to-yellow-500 text-zinc-950 border border-amber-300';
+        return 'bg-gradient-to-r from-amber-300 to-yellow-400 text-[#161B1A] border border-amber-400';
       case 'Silver':
       default:
-        return 'from-zinc-700 to-zinc-600 text-zinc-100 border border-white/15';
+        return 'bg-[#22252C] text-zinc-100 border border-white/10';
     }
   };
 
   return (
-    <aside className="w-full flex-shrink-0 flex flex-col h-full md:h-[calc(100vh-130px)] bg-[#181A1F] border border-white/10 rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.45)] overflow-hidden font-sans">
+    <aside className="w-full flex-shrink-0 flex flex-col h-full min-h-0 bg-[#181A1F] border border-white/10 rounded-2xl shadow-md overflow-hidden font-sans">
       
       {/* Customer Header Selector */}
       <div className="p-4 border-b border-white/10 bg-[#14161A] space-y-3">
@@ -103,7 +103,7 @@ export default function CartPanel({
                   ))}
                 </select>
               </div>
-              <span className={`mt-1.5 inline-block text-[9px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider bg-gradient-to-r ${getTierGradient(activeCustomer.tier)}`}>
+              <span className={`mt-1.5 inline-block text-[9px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider ${getTierGradient(activeCustomer.tier)}`}>
                 💎 {activeCustomer.tier} MEMBER
               </span>
             </div>

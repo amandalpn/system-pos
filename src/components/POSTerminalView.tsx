@@ -1174,7 +1174,7 @@ export default function POSTerminalView({
   }
 
   return (
-    <div className="flex-1 flex flex-col md:flex-row gap-4 lg:gap-6 h-full max-w-[1400px] mx-auto w-full overflow-hidden bg-[#0F1012] font-sans relative" id="pos-terminal-view">
+    <div className="flex-1 flex flex-col md:flex-row gap-4 lg:gap-6 h-full min-h-0 max-w-[1400px] mx-auto w-full bg-[#0F1012] font-sans relative" id="pos-terminal-view">
       
       {/* Print stylesheet */}
       <style dangerouslySetInnerHTML={{
@@ -1225,7 +1225,7 @@ export default function POSTerminalView({
       />
 
       {/* LEFT COLUMN: Product / Service Catalog */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 min-h-0 overflow-y-auto">
         <ProductCatalog
           filteredTreatments={filteredTreatments}
           cart={cart}
@@ -1247,7 +1247,7 @@ export default function POSTerminalView({
 
       {/* RIGHT COLUMN: Cart Panel (Statis di tablet/desktop, Bottom Sheet di mobile) */}
       {!isMobile ? (
-        <div className="w-[330px] lg:w-[410px] flex-shrink-0">
+        <div className="w-full md:w-[320px] lg:w-[400px] flex-shrink-0 flex flex-col min-h-0 h-full">
           <CartPanel
             cart={cart}
             removeFromCart={removeFromCart}

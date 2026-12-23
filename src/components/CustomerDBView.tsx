@@ -194,16 +194,16 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
     setIsDrawerOpen(true);
   };
 
-  // Get dynamic loyalty tier badge classes
+  // Get dynamic loyalty tier badge classes (theme-aware contrast in Light & Dark Mode)
   const getTierGradient = (tier: string) => {
     switch (tier) {
       case 'Platinum':
-        return 'from-slate-800 to-zinc-900 text-slate-100 border border-slate-700 shadow-premium-sm';
+        return 'bg-gradient-to-r from-slate-200 to-zinc-300 text-[#161B1A] border border-slate-300 shadow-sm';
       case 'Gold':
-        return 'from-amber-100 via-[#E8C587]/30 to-amber-200 text-[#7A5B2E] border border-amber-200/60 shadow-premium-sm';
+        return 'bg-gradient-to-r from-amber-300 to-yellow-400 text-[#161B1A] border border-amber-400 shadow-sm';
       case 'Silver':
       default:
-        return 'from-zinc-100 to-rose-100/40 text-rose-950 border border-rose-200/40 shadow-premium-sm';
+        return 'bg-[#22252C] text-zinc-100 border border-white/10 shadow-sm';
     }
   };
 
@@ -362,7 +362,7 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
                       {customer.totalVisits} Kunjungan
                     </td>
                     <td className="py-4 px-6">
-                      <span className={`inline-flex items-center text-[9px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-md bg-gradient-to-r ${getTierGradient(customer.tier)}`}>
+                      <span className={`inline-flex items-center text-[9px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-md ${getTierGradient(customer.tier)}`}>
                         {customer.tier === 'Platinum' && '💎 '}
                         {customer.tier === 'Gold' && '⭐ '}
                         {customer.tier}
