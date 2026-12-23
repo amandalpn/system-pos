@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { 
   TrendingUp, 
   TrendingDown,
@@ -23,10 +23,18 @@ import {
   RefreshCw,
   UserCheck,
   CheckCircle2,
-  Download
+  Download,
+  Coins
 } from 'lucide-react';
 import { safeAddToQueue, clearActiveShift } from '../utils/storageEngine';
 import { DEFAULT_CAPSTER_COMMISSION_RATE } from '../utils/dashboardSelectors';
+import {
+  BARBERSHOP_OPS_EVENT,
+  getTodayPettyCashTotal,
+  getTodayTipsTotal,
+  getTodayPettyCashList,
+  getTodayTipsList,
+} from '../utils/barbershopOps';
 
 interface DashboardViewProps {
   userRole: 'Owner/Manager' | 'Kasir/Front Desk' | 'Terapis';
@@ -174,6 +182,21 @@ export default function DashboardView({
   const [actualCashInput, setActualCashInput] = useState('');
   const [confirmChecked, setConfirmChecked] = useState(false);
   const [isSystemDiagnosticsOpen, setIsSystemDiagnosticsOpen] = useState(false);
+  const [opsTipsTotal, setOpsTipsTotal] = useState(() => getTodayTipsTotal());
+  const [opsPettyTotal, setOpsPettyTotal] = useState(() => getTodayPettyCashTotal());
+  const [opsTipsCount, setOpsTipsCount] = useState(() => getTodayTipsList().length);
+  const [opsPettyCount, setOpsPettyCount] = useState(() => getTodayPettyCashList().length);
+
+  useEffect(() => {
+    const refreshOps = () => {
+      setOpsTipsTotal(getTodayTipsTotal());
+      setOpsPettyTotal(getTodayPettyCashTotal());
+      setOpsTipsCount(getTodayTipsList().length);
+      setOpsPettyCount(getTodayPettyCashList().length);
+    };
+    window.addEventListener(BARBERSHOP_OPS_EVENT, refreshOps);
+    return () => window.removeEventListener(BARBERSHOP_OPS_EVENT, refreshOps);
+  }, []);
   const [timeScale, setTimeScale] = useState<'keseluruhan' | 'harian' | 'mingguan' | 'bulanan' | 'tahunan'>('keseluruhan');
 
   // 1. Generate scale dataset dynamically based on selected timeScale using actual transaction data
@@ -1082,6 +1105,51 @@ export default function DashboardView({
               </p>
             </div>
           )}
+        </section>
+      )}
+
+      {/* ────────────────── TIP KAPSTER & KAS KELUAR HARI INI (OWNER ONLY) ────────────────── */}
+      {userRole === 'Owner/Manager' && (
+        <section className="bg-[#181A1F] rounded-2xl p-6 border border-white/10 shadow-md space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
+            <h3 className="text-sm font-semibold text-zinc-100 uppercase tracking-wider flex items-center gap-1.5">
+              <Coins className="w-4 h-4 text-[#D4AF37]" />
+              Tip Kapster &amp; Kas Keluar Hari Ini
+            </h3>
+            <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">
+              Terpisah dari Omset Penjualan
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="bg-[#14161A] border border-white/10 rounded-xl p-4 flex items-center justify-between gap-3">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                  Total Tip Kapster
+                </span>
+                <span className="text-lg font-extrabold font-mono text-zinc-100 mt-1 block">
+                  Rp {opsTipsTotal.toLocaleString('id-ID')}
+                </span>
+              </div>
+              <span className="status-success border text-[10px] font-bold px-2.5 py-1 rounded-full font-mono">
+                {opsTipsCount} Catatan
+              </span>
+            </div>
+
+            <div className="bg-[#14161A] border border-white/10 rounded-xl p-4 flex items-center justify-between gap-3">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                  Total Kas Keluar (Petty Cash)
+                </span>
+                <span className="text-lg font-extrabold font-mono text-zinc-100 mt-1 block">
+                  Rp {opsPettyTotal.toLocaleString('id-ID')}
+                </span>
+              </div>
+              <span className="status-warning border text-[10px] font-bold px-2.5 py-1 rounded-full font-mono">
+                {opsPettyCount} Pengeluaran
+              </span>
+            </div>
+          </div>
         </section>
       )}
 

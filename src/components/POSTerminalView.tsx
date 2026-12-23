@@ -1,10 +1,20 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { RefreshCw, Banknote, AlertCircle, History, FileText, Ban, X } from 'lucide-react';
+import { RefreshCw, Banknote, AlertCircle, History, FileText, Ban, X, Wallet, Trash2, Plus, Coins } from 'lucide-react';
 import { Treatment, CartItem, Customer, Discount, CashShift, OfflineTransaction, Therapist } from '../types';
 import { safeAddToQueue, saveActiveShift, loadActiveShift, clearActiveShift, openSecureDB, updateQueuedTransactionCustomer } from '../utils/storageEngine';
 import { compressImage } from '../lib/imageCompressor';
 import { getFlag } from '../utils/featureFlags';
 import { verifyOwnerVoidPin } from '../utils/voidPin';
+import {
+  PettyCashCategory,
+  PettyCashEntry,
+  CapsterTipEntry,
+  getTodayPettyCashList,
+  addPettyCashEntry,
+  deletePettyCashEntry,
+  getTodayTipsList,
+  addCapsterTipEntry,
+} from '../utils/barbershopOps';
 
 // Import newly refactored subcomponents
 import ProductCatalog from './pos/ProductCatalog';
@@ -158,6 +168,66 @@ export default function POSTerminalView({
   const [historyVoidPin, setHistoryVoidPin] = useState('');
   const [historyVoidPinError, setHistoryVoidPinError] = useState('');
   const [isHistoryVoiding, setIsHistoryVoiding] = useState(false);
+
+  // Petty Cash (Kas Keluar) & Tip Kapster Modal States
+  const [isPettyCashModalOpen, setIsPettyCashModalOpen] = useState(false);
+  const [opsModalTab, setOpsModalTab] = useState<'petty' | 'tips'>('petty');
+  const [pettyCashList, setPettyCashList] = useState<PettyCashEntry[]>(() => getTodayPettyCashList());
+  const [pettyAmount, setPettyAmount] = useState('');
+  const [pettyCategory, setPettyCategory] = useState<PettyCashCategory>('Operasional');
+  const [pettyNote, setPettyNote] = useState('');
+  const [tipsList, setTipsList] = useState<CapsterTipEntry[]>(() => getTodayTipsList());
+  const [tipCapsterName, setTipCapsterName] = useState('');
+  const [tipAmountInput, setTipAmountInput] = useState('');
+  const [tipNoteInput, setTipNoteInput] = useState('');
+
+  const todayPettyCashTotal = useMemo(
+    () => pettyCashList.reduce((sum, item) => sum + (Number(item.amount) || 0), 0),
+    [pettyCashList]
+  );
+
+  const todayTipsTotal = useMemo(
+    () => tipsList.reduce((sum, item) => sum + (Number(item.amount) || 0), 0),
+    [tipsList]
+  );
+
+  const handleAddCapsterTip = (e: React.FormEvent) => {
+    e.preventDefault();
+    const amt = parseFloat(tipAmountInput);
+    if (isNaN(amt) || amt <= 0) return;
+
+    const chosenName = tipCapsterName || activeCapsters[0]?.nama || 'Kapster';
+    addCapsterTipEntry({
+      capsterName: chosenName,
+      amount: amt,
+      note: tipNoteInput.trim() || undefined,
+    });
+    setTipsList(getTodayTipsList());
+    setTipAmountInput('');
+    setTipNoteInput('');
+  };
+
+  const handleAddPettyCash = (e: React.FormEvent) => {
+    e.preventDefault();
+    const amt = parseFloat(pettyAmount);
+    if (isNaN(amt) || amt <= 0 || !pettyNote.trim()) return;
+
+    addPettyCashEntry({
+      shiftId: activeShift?.id,
+      category: pettyCategory,
+      note: pettyNote.trim(),
+      amount: amt,
+      operatorName: activeShift?.operator_name || currentUser?.nama_lengkap || 'Kasir',
+    });
+    setPettyCashList(getTodayPettyCashList());
+    setPettyAmount('');
+    setPettyNote('');
+  };
+
+  const handleDeletePettyCash = (id: string) => {
+    deletePettyCashEntry(id);
+    setPettyCashList(getTodayPettyCashList());
+  };
 
   // --- Shift / Cash Harian ---
   const [activeShift, setActiveShift] = useState<CashShift | null>(null);
@@ -1164,6 +1234,14 @@ export default function POSTerminalView({
           setSearchTerm={setSearchTerm}
           onOpenCloseShift={() => setIsCloseShiftModalOpen(true)}
           onOpenTodayHistory={handleOpenTodayHistory}
+          onOpenPettyCash={() => {
+            setPettyCashList(getTodayPettyCashList());
+            setTipsList(getTodayTipsList());
+            if (!tipCapsterName && activeCapsters[0]?.nama) {
+              setTipCapsterName(activeCapsters[0].nama);
+            }
+            setIsPettyCashModalOpen(true);
+          }}
         />
       </div>
 
@@ -1529,7 +1607,7 @@ export default function POSTerminalView({
               Masukkan jumlah uang tunai fisik riil di dalam laci kasir saat ini untuk mengakhiri sesi.
             </p>
 
-            <div className="space-y-2 text-left mb-6">
+            <div className="space-y-2 text-left mb-4">
               <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300">Saldo Fisik Kas Riil</label>
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-bold text-[#D4AF37]">Rp</span>
@@ -1542,6 +1620,15 @@ export default function POSTerminalView({
                 />
               </div>
             </div>
+
+            {todayPettyCashTotal > 0 && (
+              <div className="mb-5 p-3 rounded-xl bg-[#22252C] border border-white/10 flex items-center justify-between text-xs">
+                <span className="text-zinc-300 font-medium">Total Kas Keluar Hari Ini:</span>
+                <span className="font-mono font-bold text-[#D4AF37]">
+                  Rp {todayPettyCashTotal.toLocaleString('id-ID')}
+                </span>
+              </div>
+            )}
 
             <div className="flex gap-3 font-sans">
               <button
@@ -1558,6 +1645,282 @@ export default function POSTerminalView({
                 Tutup Shift
               </button>
             </div>
+          </div>
+        </div>
+      )}
+      {/* Kas Keluar & Tip Kapster Modal */}
+      {isPettyCashModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setIsPettyCashModalOpen(false)} />
+          <div className="relative bg-[#181A1F] text-zinc-100 max-w-lg w-full rounded-3xl p-6 shadow-2xl border border-white/10 max-h-[88vh] flex flex-col gap-4">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2">
+                {opsModalTab === 'petty' ? (
+                  <Wallet className="w-5 h-5 text-[#D4AF37]" />
+                ) : (
+                  <Coins className="w-5 h-5 text-[#D4AF37]" />
+                )}
+                <div>
+                  <h3 className="text-base font-bold text-zinc-100">
+                    {opsModalTab === 'petty' ? 'Kas Keluar (Petty Cash)' : 'Catatan Tip Kapster'}
+                  </h3>
+                  <p className="text-[11px] text-zinc-400">
+                    {opsModalTab === 'petty'
+                      ? 'Catat pengeluaran kecil harian dari laci kasir.'
+                      : 'Catat uang tip kapster secara terpisah dari omset toko.'}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsPettyCashModalOpen(false)}
+                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-[#22252C] border border-white/10 text-zinc-300 hover:text-zinc-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* 2-Tab Switcher */}
+            <div className="flex bg-[#22252C] p-1 rounded-xl border border-white/10 gap-1">
+              <button
+                type="button"
+                onClick={() => setOpsModalTab('petty')}
+                className={`flex-1 min-h-[44px] rounded-lg text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+                  opsModalTab === 'petty'
+                    ? 'bg-[#D4AF37] text-[#0F1012]'
+                    : 'text-zinc-300 hover:text-zinc-100'
+                }`}
+              >
+                Kas Keluar
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpsModalTab('tips')}
+                className={`flex-1 min-h-[44px] rounded-lg text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+                  opsModalTab === 'tips'
+                    ? 'bg-[#D4AF37] text-[#0F1012]'
+                    : 'text-zinc-300 hover:text-zinc-100'
+                }`}
+              >
+                Tip Kapster
+              </button>
+            </div>
+
+            {opsModalTab === 'petty' ? (
+              <>
+                <form onSubmit={handleAddPettyCash} className="bg-[#14161A] border border-white/10 rounded-2xl p-4 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 block">
+                        Kategori
+                      </label>
+                      <select
+                        value={pettyCategory}
+                        onChange={(e) => setPettyCategory(e.target.value as PettyCashCategory)}
+                        className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-100 focus:outline-none focus:border-[#D4AF37] cursor-pointer"
+                      >
+                        <option value="Operasional">Operasional</option>
+                        <option value="Kebersihan">Kebersihan</option>
+                        <option value="Perlengkapan">Perlengkapan</option>
+                        <option value="Lainnya">Lainnya</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 block">
+                        Nominal (Rp) *
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min="1"
+                        value={pettyAmount}
+                        onChange={(e) => setPettyAmount(e.target.value)}
+                        placeholder="Contoh: 25000"
+                        className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-bold text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 block">
+                      Catatan Pengeluaran *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={pettyNote}
+                      onChange={(e) => setPettyNote(e.target.value)}
+                      placeholder="Contoh: Beli air galon / tisu barbershop..."
+                      className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={!pettyAmount || parseFloat(pettyAmount) <= 0 || !pettyNote.trim()}
+                    className="w-full min-h-[48px] bg-[#D4AF37] text-[#0F1012] hover:bg-[#E5C158] font-bold uppercase tracking-wider text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Simpan Kas Keluar
+                  </button>
+                </form>
+
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-xs font-bold text-zinc-300">Daftar Kas Keluar Hari Ini</span>
+                  <span className="text-xs font-extrabold font-mono text-[#D4AF37]">
+                    Total: Rp {todayPettyCashTotal.toLocaleString('id-ID')}
+                  </span>
+                </div>
+
+                <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+                  {pettyCashList.length === 0 ? (
+                    <div className="py-8 text-center bg-[#14161A] border border-dashed border-white/10 rounded-2xl">
+                      <p className="text-xs text-zinc-400">Belum ada catatan kas keluar hari ini.</p>
+                    </div>
+                  ) : (
+                    pettyCashList.map((entry) => {
+                      const timeStr = new Date(entry.createdAt).toLocaleTimeString('id-ID', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      });
+                      return (
+                        <div
+                          key={entry.id}
+                          className="bg-[#14161A] border border-white/10 rounded-xl p-3 flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="status-warning border text-[9px] font-bold px-2 py-0.5 rounded-full uppercase">
+                                {entry.category}
+                              </span>
+                              <span className="text-[10px] font-mono text-zinc-400">{timeStr}</span>
+                            </div>
+                            <p className="text-xs font-semibold text-zinc-100 truncate mt-1">{entry.note}</p>
+                          </div>
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            <span className="text-xs font-bold font-mono text-zinc-100">
+                              Rp {entry.amount.toLocaleString('id-ID')}
+                            </span>
+                            <button
+                              onClick={() => handleDeletePettyCash(entry.id)}
+                              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl status-error border cursor-pointer"
+                              title="Hapus entri"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <form onSubmit={handleAddCapsterTip} className="bg-[#14161A] border border-white/10 rounded-2xl p-4 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 block">
+                        Pilih Kapster
+                      </label>
+                      <select
+                        value={tipCapsterName || activeCapsters[0]?.nama || 'Kapster'}
+                        onChange={(e) => setTipCapsterName(e.target.value)}
+                        className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-100 focus:outline-none focus:border-[#D4AF37] cursor-pointer"
+                      >
+                        {activeCapsters.length > 0 ? (
+                          activeCapsters.map((c) => (
+                            <option key={c.id} value={c.nama}>
+                              {c.nama}
+                            </option>
+                          ))
+                        ) : (
+                          <option value="Kapster">Kapster</option>
+                        )}
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 block">
+                        Nominal Tip (Rp) *
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min="1"
+                        value={tipAmountInput}
+                        onChange={(e) => setTipAmountInput(e.target.value)}
+                        placeholder="Contoh: 20000"
+                        className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-bold text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 block">
+                      Catatan (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={tipNoteInput}
+                      onChange={(e) => setTipNoteInput(e.target.value)}
+                      placeholder="Contoh: Tip dari pelanggan..."
+                      className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={!tipAmountInput || parseFloat(tipAmountInput) <= 0}
+                    className="w-full min-h-[48px] bg-[#D4AF37] text-[#0F1012] hover:bg-[#E5C158] font-bold uppercase tracking-wider text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Simpan Tip Kapster
+                  </button>
+                </form>
+
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-xs font-bold text-zinc-300">Daftar Tip Kapster Hari Ini</span>
+                  <span className="text-xs font-extrabold font-mono text-[#D4AF37]">
+                    Total: Rp {todayTipsTotal.toLocaleString('id-ID')}
+                  </span>
+                </div>
+
+                <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+                  {tipsList.length === 0 ? (
+                    <div className="py-8 text-center bg-[#14161A] border border-dashed border-white/10 rounded-2xl">
+                      <p className="text-xs text-zinc-400">Belum ada catatan tip kapster hari ini.</p>
+                    </div>
+                  ) : (
+                    tipsList.map((entry) => {
+                      const timeStr = new Date(entry.createdAt).toLocaleTimeString('id-ID', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      });
+                      return (
+                        <div
+                          key={entry.id}
+                          className="bg-[#14161A] border border-white/10 rounded-xl p-3 flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="status-success border text-[9px] font-bold px-2 py-0.5 rounded-full uppercase">
+                                {entry.capsterName}
+                              </span>
+                              <span className="text-[10px] font-mono text-zinc-400">{timeStr}</span>
+                            </div>
+                            {entry.note && (
+                              <p className="text-xs font-semibold text-zinc-200 truncate mt-1">{entry.note}</p>
+                            )}
+                          </div>
+                          <span className="text-xs font-bold font-mono text-[#D4AF37] flex-shrink-0">
+                            Rp {entry.amount.toLocaleString('id-ID')}
+                          </span>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
