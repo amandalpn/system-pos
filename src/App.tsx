@@ -427,7 +427,7 @@ export default function App() {
               patientName: customerData?.nama_lengkap || 'Walk-In Guest',
               startTime,
               endTime,
-              label: serviceData?.nama_layanan || 'Salon Treatment',
+              label: serviceData?.nama_layanan || 'Layanan Barbershop',
               status: a.status || 'Scheduled'
             };
           });
@@ -1179,7 +1179,7 @@ export default function App() {
       await safeAddToQueue({ type: 'CREATE_THERAPIST', payload });
       await loadQueueCounts();
 
-      setNotifications(prev => [`Terapis baru "${therapist.nama}" didaftarkan secara lokal.`, ...prev]);
+      setNotifications(prev => [`Kapster baru "${therapist.nama}" didaftarkan secara lokal.`, ...prev]);
       setNotificationsCount(n => n + 1);
 
       if (isOnline) {
@@ -1210,7 +1210,7 @@ export default function App() {
       await safeAddToQueue({ type: 'UPDATE_THERAPIST', payload: { id, ...updates } });
       await loadQueueCounts();
 
-      setNotifications(prev => [`Data terapis "${updated.nama}" diperbarui secara lokal.`, ...prev]);
+      setNotifications(prev => [`Data kapster "${updated.nama}" diperbarui secara lokal.`, ...prev]);
       setNotificationsCount(n => n + 1);
 
       if (isOnline) {

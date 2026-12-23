@@ -1123,7 +1123,6 @@ export default function POSTerminalView({
             position: fixed !important;
             left: 0 !important;
             top: 0 !important;
-            width: 58mm !important;
             max-height: none !important;
             overflow: visible !important;
             padding: 2mm !important;
@@ -1141,10 +1140,6 @@ export default function POSTerminalView({
           #thermal-receipt-area .font-mono,
           #thermal-receipt-area .font-mono * {
             font-family: 'Courier New', Courier, monospace !important;
-          }
-          @page {
-            size: 58mm auto;
-            margin: 0;
           }
         }
       `}} />

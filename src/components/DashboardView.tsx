@@ -22,7 +22,8 @@ import {
   Database,
   RefreshCw,
   UserCheck,
-  CheckCircle2
+  CheckCircle2,
+  Download
 } from 'lucide-react';
 import { safeAddToQueue, clearActiveShift } from '../utils/storageEngine';
 import { DEFAULT_CAPSTER_COMMISSION_RATE } from '../utils/dashboardSelectors';
@@ -999,39 +1000,80 @@ export default function DashboardView({
       {/* ────────────────── REKAP KOMISI KAPSTER (OWNER ONLY) ────────────────── */}
       {userRole === 'Owner/Manager' && (
         <section className="bg-[#181A1F] rounded-2xl p-6 border border-white/10 shadow-md space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3">
             <h3 className="text-sm font-semibold text-zinc-100 uppercase tracking-wider flex items-center gap-1.5">
               <UserCheck className="w-4 h-4 text-[#D4AF37]" />
               Rekap Komisi Kapster
             </h3>
-            <span className="status-info border text-[10px] font-bold px-2.5 py-0.5 rounded-full font-mono uppercase tracking-wide self-start sm:self-auto">
-              Estimasi Komisi {Math.round(DEFAULT_CAPSTER_COMMISSION_RATE * 100)}%
-            </span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="status-info border text-[10px] font-bold px-2.5 py-1 rounded-full font-mono uppercase tracking-wide">
+                Estimasi Komisi {Math.round(DEFAULT_CAPSTER_COMMISSION_RATE * 100)}%
+              </span>
+              <button
+                type="button"
+                disabled={capsterCommissions.length === 0}
+                onClick={() => {
+                  const escapeCsv = (val: string | number) => {
+                    let str = String(val ?? '');
+                    if (typeof val === 'string' && /^[=+\-@]/.test(str)) {
+                      str = `'${str}`;
+                    }
+                    return `"${str.replace(/"/g, '""')}"`;
+                  };
+                  const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+                  const header = ['Nama Kapster', 'Jumlah Layanan', 'Total Omzet (IDR)', 'Persentase Komisi', 'Estimasi Komisi (IDR)'];
+                  const rows = capsterCommissions.map((c) => [
+                    escapeCsv(c.capsterName),
+                    escapeCsv(c.serviceCount),
+                    escapeCsv(c.grossRevenue),
+                    escapeCsv(`${Math.round(DEFAULT_CAPSTER_COMMISSION_RATE * 100)}%`),
+                    escapeCsv(c.estimatedCommission),
+                  ]);
+                  const csvContent = '\uFEFF' + [header.map(escapeCsv).join(';'), ...rows.map((r) => r.join(';'))].join('\n');
+                  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const link = document.createElement('a');
+                  link.href = url;
+                  link.setAttribute('download', `komisi-kapster-${todayStr}.csv`);
+                  document.body.appendChild(link);
+                  link.click();
+                  document.body.removeChild(link);
+                  URL.revokeObjectURL(url);
+                }}
+                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#22252C] border border-white/10 text-zinc-100 hover:border-[#D4AF37] hover:text-[#D4AF37] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                <Download className="w-3.5 h-3.5 text-[#D4AF37]" />
+                Unduh CSV
+              </button>
+            </div>
           </div>
 
           {capsterCommissions.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {capsterCommissions.map((item) => (
-                <div
-                  key={item.capsterId}
-                  className="bg-[#14161A] border border-white/10 rounded-xl p-4 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-zinc-100 truncate">{item.capsterName}</p>
-                    <p className="text-[11px] text-zinc-400 font-medium mt-0.5">
-                      {item.serviceCount} Layanan · Omzet Rp {item.grossRevenue.toLocaleString('id-ID')}
-                    </p>
-                  </div>
-                  <div className="text-right flex-shrink-0">
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-400 block">
-                      Est. Komisi
-                    </span>
-                    <span className="text-sm font-extrabold text-[#D4AF37] font-mono">
-                      Rp {item.estimatedCommission.toLocaleString('id-ID')}
-                    </span>
-                  </div>
-                </div>
-              ))}
+            <div className="overflow-x-auto rounded-xl border border-white/10">
+              <table className="w-full text-left border-collapse min-w-[540px]">
+                <thead>
+                  <tr className="bg-[#14161A] border-b border-white/10 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                    <th className="py-3 px-4">Nama Kapster</th>
+                    <th className="py-3 px-4 text-center">Jumlah Layanan</th>
+                    <th className="py-3 px-4 text-right">Omzet Layanan</th>
+                    <th className="py-3 px-4 text-right">Estimasi Komisi ({Math.round(DEFAULT_CAPSTER_COMMISSION_RATE * 100)}%)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/10 text-xs">
+                  {capsterCommissions.map((item) => (
+                    <tr key={item.capsterId} className="nc-row-hover transition-colors">
+                      <td className="py-3 px-4 font-bold text-zinc-100">{item.capsterName}</td>
+                      <td className="py-3 px-4 text-center font-mono text-zinc-200">{item.serviceCount}</td>
+                      <td className="py-3 px-4 text-right font-mono text-zinc-200">
+                        Rp {item.grossRevenue.toLocaleString('id-ID')}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono font-extrabold text-[#D4AF37]">
+                        Rp {item.estimatedCommission.toLocaleString('id-ID')}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           ) : (
             <div className="bg-[#14161A] border border-dashed border-white/10 rounded-xl p-5 text-center">

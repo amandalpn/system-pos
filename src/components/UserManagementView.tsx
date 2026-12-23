@@ -211,7 +211,7 @@ export default function UserManagementView({
       setEditingTherapist(null);
     } catch (err: any) {
       console.error('[UserManagement] Therapist submit failed:', err);
-      setErrorMsg(err.message || 'Gagal menyimpan data terapis.');
+      setErrorMsg(err.message || 'Gagal menyimpan data kapster.');
     } finally {
       setActionLoading(null);
     }

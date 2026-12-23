@@ -139,7 +139,7 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
           </button>
         ) : (
           <div className="text-[10px] bg-[#22252C] text-zinc-400 border border-white/10 px-3 py-2 rounded-xl font-bold opacity-60 self-end">
-            Catalog locked (Terapis Mode)
+            Catalog locked (Kapster Mode)
           </div>
         )}
       </div>

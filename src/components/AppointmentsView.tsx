@@ -212,7 +212,7 @@ export default function AppointmentsView({
           const tName = activeTherapists.find(t => t.id === selectedTherapist)?.nama ?? selectedTherapist;
           return { 
             isConflict: true, 
-            reason: `Terapis ${tName} sudah memiliki agenda "${app.treatmentName}" untuk ${app.customerName} pada jam ${app.timeSlot} (${app.duration} menit).` 
+            reason: `Kapster ${tName} sudah memiliki agenda "${app.treatmentName}" untuk ${app.customerName} pada jam ${app.timeSlot} (${app.duration} menit).` 
           };
         }
       }
@@ -336,9 +336,9 @@ export default function AppointmentsView({
             <Users className="w-6 h-6 text-[#D4AF37]" />
           </div>
           <div className="text-center max-w-sm space-y-1.5">
-            <h3 className="text-sm font-bold text-zinc-100">Terapis Tidak Ditemukan</h3>
+            <h3 className="text-sm font-bold text-zinc-100">Kapster Tidak Ditemukan</h3>
             <p className="text-xs text-zinc-300 leading-relaxed font-medium">
-              Tidak ada terapis aktif yang terdaftar di database. Pastikan perangkat Anda terhubung ke internet untuk sinkronisasi pertama kali.
+              Tidak ada kapster aktif yang terdaftar di database. Pastikan perangkat Anda terhubung ke internet untuk sinkronisasi pertama kali.
             </p>
           </div>
         </div>
@@ -440,7 +440,7 @@ export default function AppointmentsView({
               <div key={therapist.id} className="p-4 text-center border-r border-white/10/40 last:border-r-0">
                 <span className="text-xs font-bold text-zinc-100 block leading-tight">{getTherapistDisplayName(therapist)}</span>
                 <span className="inline-block text-[9px] font-bold text-[#D4AF37] mt-1.5 uppercase tracking-wider bg-[#14161A] px-2 py-0.5 rounded-md border border-white/10/40">
-                  Terapis Aktif
+                  Kapster Aktif
                 </span>
               </div>
             ))}
@@ -498,7 +498,7 @@ export default function AppointmentsView({
                           {app.isConflict && activeTooltip === app.id && (
                             <div className="absolute -top-[64px] left-1/2 -translate-x-1/2 w-[250px] bg-rose-600 text-white rounded-xl shadow-premium-lg p-3 flex items-start gap-2 z-50 animate-pulse pointer-events-none text-left">
                               <AlertTriangle className="w-4 h-4 text-white flex-shrink-0 mt-0.5" />
-                              <span className="text-[10px] font-bold leading-snug">Overlap terdeteksi: Terapis {therapist.nama} sudah memiliki jadwal pada jam ini!</span>
+                              <span className="text-[10px] font-bold leading-snug">Overlap terdeteksi: Kapster {therapist.nama} sudah memiliki jadwal pada jam ini!</span>
                               <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-rose-600 rotate-45"></div>
                             </div>
                           )}
@@ -544,7 +544,7 @@ export default function AppointmentsView({
             <div className="px-8 py-6 border-b border-white/10 flex justify-between items-center bg-[#14161A]">
               <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
                 <Calendar className="w-5 h-5 text-[#D4AF37]" />
-                Reservasi Booking Terapis
+                Reservasi Booking Kapster
               </h3>
               <button 
                 onClick={() => setIsDrawerOpen(false)}
@@ -560,7 +560,7 @@ export default function AppointmentsView({
                 {/* Check user role */}
                 {userRole === 'Terapis' && (
                   <div className="bg-amber-50 border border-amber-200 p-3.5 rounded-xl text-amber-950 font-bold mb-2 leading-relaxed">
-                    Review Mode: Anda login sebagai Terapis. Database Row Level Security (RLS) hanya mengizinkan pengamatan matrix; Tombol Submit dikunci.
+                    Review Mode: Anda login sebagai Kapster. Database Row Level Security (RLS) hanya mengizinkan pengamatan matrix; Tombol Submit dikunci.
                   </div>
                 )}
 
@@ -627,7 +627,7 @@ export default function AppointmentsView({
                         }`}
                       >
                         <span className="block text-xs leading-none">{t.nama}</span>
-                        <span className="text-[9px] opacity-75 font-semibold leading-none block mt-1">Terapis</span>
+                        <span className="text-[9px] opacity-75 font-semibold leading-none block mt-1">Kapster</span>
                       </button>
                     ))}
                   </div>
@@ -635,14 +635,14 @@ export default function AppointmentsView({
 
                 {/* Layanan / Service Picker */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-zinc-100 tracking-wider">Pilih Jenis Layanan Salon *</label>
+                  <label className="block text-[10px] font-bold uppercase text-zinc-100 tracking-wider">Pilih Jenis Layanan *</label>
                   <select
                     value={formData.treatmentId}
                     required
                     onChange={(e) => setFormData(p => ({ ...p, treatmentId: e.target.value }))}
                     className="w-full px-4 py-3 bg-[#22252C] border border-white/10 rounded-xl text-xs text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] shadow-premium-sm transition-all"
                   >
-                    <option value="">-- Pilih Layanan Salon --</option>
+                    <option value="">-- Pilih Layanan --</option>
                     {activeTreatments.map(t => (
                       <option key={t.id} value={t.id}>{t.nama_layanan} (Rp {t.harga_jual.toLocaleString('id-ID')} - {t.duration} menit)</option>
                     ))}
@@ -745,11 +745,11 @@ export default function AppointmentsView({
                   <span className="font-bold text-zinc-100 text-xs">{app.customerName}</span>
                 </div>
                 <div className="flex justify-between items-center border-b border-[#FAF3F4]/50 pb-2.5">
-                  <span className="font-bold text-zinc-400 text-[9px] uppercase tracking-wider">Layanan Salon</span>
+                  <span className="font-bold text-zinc-400 text-[9px] uppercase tracking-wider">Layanan Barbershop</span>
                   <span className="font-bold text-zinc-100 text-xs">{app.treatmentName}</span>
                 </div>
                 <div className="flex justify-between items-center border-b border-[#FAF3F4]/50 pb-2.5">
-                  <span className="font-bold text-zinc-400 text-[9px] uppercase tracking-wider">Terapis Melayani</span>
+                  <span className="font-bold text-zinc-400 text-[9px] uppercase tracking-wider">Kapster Melayani</span>
                   <span className="font-bold text-zinc-100 text-xs">{app.therapistName}</span>
                 </div>
                 <div className="flex justify-between items-center border-b border-[#FAF3F4]/50 pb-2.5">

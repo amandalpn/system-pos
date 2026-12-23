@@ -62,11 +62,25 @@ export default function ReceiptModal({
   transactionId = null,
   defaultWhatsApp = '',
 }: ReceiptModalProps) {
-  // State to capture actual cash received from customer & optional WhatsApp number
+  // State to capture actual cash received from customer, optional WhatsApp, & receipt paper size
   const [customCashPaid, setCustomCashPaid] = React.useState<string>('');
   const [whatsappNumber, setWhatsappNumber] = React.useState<string>('');
   const [ownerPin, setOwnerPin] = React.useState<string>('');
   const [pinError, setPinError] = React.useState<string>('');
+  const [paperSize, setPaperSize] = React.useState<'58mm' | '80mm'>(() => {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem('noircut_receipt_paper_size');
+      if (saved === '80mm' || saved === '58mm') return saved;
+    }
+    return '58mm';
+  });
+
+  const handlePaperSizeChange = (size: '58mm' | '80mm') => {
+    setPaperSize(size);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('noircut_receipt_paper_size', size);
+    }
+  };
 
   React.useEffect(() => {
     if (isOpen) {
@@ -155,11 +169,53 @@ export default function ReceiptModal({
           </p>
         </div>
 
-        {/* 58mm Thermal Simulation (Pure Black & White) */}
-        <div className="mt-6 flex justify-center">
+        {/* Paper Width Toggle (58mm / 80mm) */}
+        <div className="mt-4 flex items-center justify-between bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 no-print">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-300">
+            Lebar Kertas Cetak
+          </span>
+          <div className="flex gap-1 bg-[#181A1F] p-0.5 rounded-lg border border-white/10">
+            {(['58mm', '80mm'] as const).map((size) => (
+              <button
+                key={size}
+                type="button"
+                onClick={() => handlePaperSizeChange(size)}
+                className={`min-h-[32px] px-2.5 py-1 rounded-md text-[10px] font-bold font-mono cursor-pointer transition-colors ${
+                  paperSize === size
+                    ? 'bg-[#D4AF37] text-[#0F1012]'
+                    : 'text-zinc-300 hover:text-zinc-100'
+                }`}
+              >
+                {size}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Dynamic Print Paper Width Rule */}
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `
+              @media print {
+                #thermal-receipt-area {
+                  width: ${paperSize} !important;
+                }
+                @page {
+                  size: ${paperSize} auto;
+                  margin: 0;
+                }
+              }
+            `,
+          }}
+        />
+
+        {/* Thermal Simulation (Pure Black & White) */}
+        <div className="mt-4 flex justify-center">
           <div
             id="thermal-receipt-area"
-            className="w-[240px] bg-white border border-zinc-200 rounded-lg shadow-inner text-zinc-950 p-3 select-all relative overflow-hidden animate-fade-in"
+            className={`${
+              paperSize === '80mm' ? 'w-[310px]' : 'w-[240px]'
+            } bg-white border border-zinc-200 rounded-lg shadow-inner text-zinc-950 p-3 select-all relative overflow-hidden animate-fade-in transition-all`}
             style={{ 
               boxShadow: 'inset 0 0 0 1px #E4E4E7, 2px 2px 8px rgba(0,0,0,0.02)',
               fontFamily: 'Georgia, serif' 
@@ -351,8 +407,15 @@ export default function ReceiptModal({
         <div className="mt-6 flex flex-col gap-2 no-print font-sans">
           {/* Uang Diterima Input for Cash payment */}
           {paymentMethod === 'Cash' && (
-            <div className="bg-[#22252C] border border-white/10 rounded-2xl p-3 space-y-2 text-left">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 block">Jumlah Uang Diterima (Cash):</label>
+            <div className="bg-[#22252C] border border-white/10 rounded-2xl p-3 space-y-2.5 text-left">
+              <div className="flex items-center justify-between">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 block">
+                  Jumlah Uang Diterima (Tunai):
+                </label>
+                <span className="text-[10px] font-bold font-mono text-[#D4AF37]">
+                  Kembali: Rp {changeAmount.toLocaleString('id-ID')}
+                </span>
+              </div>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#D4AF37]">Rp</span>
                 <input
@@ -360,17 +423,25 @@ export default function ReceiptModal({
                   value={customCashPaid}
                   onChange={(e) => setCustomCashPaid(e.target.value)}
                   placeholder={grandTotal.toString()}
-                  className="w-full text-xs py-2.5 pl-8 pr-3 rounded-xl border border-white/10 bg-[#181A1F] focus:outline-none focus:border-[#D4AF37] text-zinc-100 font-bold"
+                  className="w-full min-h-[44px] text-xs py-2.5 pl-8 pr-3 rounded-xl border border-white/10 bg-[#181A1F] focus:outline-none focus:border-[#D4AF37] text-zinc-100 font-bold font-mono"
                 />
               </div>
-              <div className="flex gap-1.5 pt-0.5">
-                {[grandTotal, Math.ceil(grandTotal / 50000) * 50000, Math.ceil(grandTotal / 100000) * 100000].filter((val, i, self) => self.indexOf(val) === i).map((suggestedVal) => (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => setCustomCashPaid(grandTotal.toString())}
+                  className="min-h-[44px] px-2 py-1.5 text-[10px] font-bold bg-[#D4AF37] text-[#0F1012] rounded-xl hover:bg-[#E5C158] transition-colors cursor-pointer"
+                >
+                  Uang Pas
+                </button>
+                {[50000, 100000, 200000].map((nominal) => (
                   <button
-                    key={suggestedVal}
-                    onClick={() => setCustomCashPaid(suggestedVal.toString())}
-                    className="px-2.5 py-1.5 text-[9px] font-bold bg-[#181A1F] border border-white/10 text-zinc-200 rounded-lg hover:border-[#D4AF37] hover:text-[#D4AF37] transition-colors cursor-pointer"
+                    key={nominal}
+                    type="button"
+                    onClick={() => setCustomCashPaid(nominal.toString())}
+                    className="min-h-[44px] px-2 py-1.5 text-[10px] font-bold font-mono bg-[#181A1F] border border-white/10 text-zinc-200 rounded-xl hover:border-[#D4AF37] hover:text-[#D4AF37] transition-colors cursor-pointer"
                   >
-                    Rp {suggestedVal.toLocaleString('id-ID')}
+                    Rp {(nominal / 1000).toFixed(0)}rb
                   </button>
                 ))}
               </div>
