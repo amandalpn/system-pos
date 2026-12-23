@@ -1,6 +1,14 @@
 import React from 'react';
-import { CheckCircle, FileText, Phone, Instagram, MapPin, Sparkle, Heart, Wallet, RotateCcw } from 'lucide-react';
+import { CheckCircle, FileText, Phone, Instagram, MapPin, Sparkle, Heart, Wallet, RotateCcw, MessageCircle } from 'lucide-react';
 import { CartItem, Customer, Discount, CashShift } from '../../types';
+
+function normalizeWhatsAppNumber(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) return `62${digits.slice(1)}`;
+  if (digits.startsWith('62')) return digits;
+  return `62${digits}`;
+}
 
 interface ReceiptModalProps {
   isOpen: boolean;
@@ -24,6 +32,8 @@ interface ReceiptModalProps {
   setVoidReason: (reason: string) => void;
   handleVoidTransaction: () => void;
   isVoiding: boolean;
+  transactionId?: string | null;
+  defaultWhatsApp?: string;
 }
 
 export default function ReceiptModal({
@@ -48,11 +58,26 @@ export default function ReceiptModal({
   setVoidReason,
   handleVoidTransaction,
   isVoiding,
+  transactionId = null,
+  defaultWhatsApp = '',
 }: ReceiptModalProps) {
-  if (!isOpen) return null;
-
-  // State to capture actual cash received from customer
+  // State to capture actual cash received from customer & optional WhatsApp number
   const [customCashPaid, setCustomCashPaid] = React.useState<string>('');
+  const [whatsappNumber, setWhatsappNumber] = React.useState<string>('');
+
+  React.useEffect(() => {
+    if (isOpen) {
+      const initialPhone =
+        defaultWhatsApp ||
+        (activeCustomer?.phone && activeCustomer.phone !== '000000000000'
+          ? activeCustomer.phone
+          : '');
+      setWhatsappNumber(initialPhone);
+      setCustomCashPaid('');
+    }
+  }, [isOpen, defaultWhatsApp, activeCustomer?.phone]);
+
+  if (!isOpen) return null;
 
   const currentCustomerName = CHECKOUT_V2_ENABLED ? capturedCustomerName : activeCustomer.name;
   const kasirName = (activeShift?.operator_name || 'Front Desk').toUpperCase();
@@ -63,6 +88,48 @@ export default function ReceiptModal({
   const cashPaidVal = customCashPaid ? parseFloat(customCashPaid) : grandTotal;
   const cashPaid = paymentMethod === 'Cash' ? (isNaN(cashPaidVal) ? grandTotal : cashPaidVal) : grandTotal;
   const changeAmount = Math.max(0, cashPaid - grandTotal);
+
+  const handleSendWhatsApp = () => {
+    const lines: string[] = [
+      '*NOIR CUT BARBERSHOP*',
+      `Tanggal: ${formattedDate} ${formattedTime}`,
+    ];
+    if (transactionId) {
+      lines.push(`No. Transaksi: #${transactionId.slice(0, 8).toUpperCase()}`);
+    }
+    if (currentCustomerName) {
+      lines.push(`Pelanggan: ${currentCustomerName}`);
+    }
+    lines.push(`Kasir: ${kasirName}`);
+    lines.push('--------------------------------');
+
+    cart.forEach((item) => {
+      const itemTotal = (item.treatment.harga_jual * item.quantity).toLocaleString('id-ID');
+      const capsterLabel = item.capster_name ? ` (Kapster: ${item.capster_name})` : '';
+      lines.push(`- ${item.treatment.nama_layanan} x${item.quantity}${capsterLabel}: Rp ${itemTotal}`);
+    });
+
+    lines.push('--------------------------------');
+    if (discountAmount > 0 && activeDiscount) {
+      lines.push(`Diskon (${activeDiscount.nama}): -Rp ${discountAmount.toLocaleString('id-ID')}`);
+    }
+    lines.push(`*Total: Rp ${grandTotal.toLocaleString('id-ID')}*`);
+    lines.push(`Metode: ${paymentMethod}`);
+    if (paymentMethod === 'Cash') {
+      lines.push(`Bayar: Rp ${cashPaid.toLocaleString('id-ID')}`);
+      lines.push(`Kembalian: Rp ${changeAmount.toLocaleString('id-ID')}`);
+    }
+    lines.push('');
+    lines.push('Terima kasih atas kunjungan Anda!');
+
+    const normalizedPhone = normalizeWhatsAppNumber(whatsappNumber);
+    const encodedText = encodeURIComponent(lines.join('\n'));
+    const waUrl = normalizedPhone
+      ? `https://wa.me/${normalizedPhone}?text=${encodedText}`
+      : `https://wa.me/?text=${encodedText}`;
+
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 font-sans">
@@ -305,13 +372,39 @@ export default function ReceiptModal({
             </div>
           )}
 
-          <button
-            onClick={() => window.print()}
-            className="w-full min-h-[48px] bg-[#D4AF37] text-[#0F1012] font-bold uppercase tracking-wider text-xs py-3 rounded-xl hover:bg-[#E5C158] shadow-md cursor-pointer flex justify-center items-center gap-2 transition-all duration-150"
-          >
-            <FileText className="w-4 h-4" />
-            Cetak Struk Thermal
-          </button>
+          {/* Input WhatsApp Pelanggan (Opsional) */}
+          <div className="bg-[#22252C] border border-white/10 rounded-2xl p-3 space-y-1.5 text-left">
+            <label htmlFor="receipt-whatsapp-input" className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 block">
+              Nomor WhatsApp Pelanggan (Opsional):
+            </label>
+            <input
+              id="receipt-whatsapp-input"
+              type="tel"
+              value={whatsappNumber}
+              onChange={(e) => setWhatsappNumber(e.target.value)}
+              placeholder="081234567890"
+              className="w-full min-h-[44px] text-xs py-2.5 px-3 rounded-xl border border-white/10 bg-[#181A1F] focus:outline-none focus:border-[#D4AF37] text-zinc-100 font-semibold"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button
+              onClick={() => window.print()}
+              className="w-full min-h-[48px] bg-[#D4AF37] text-[#0F1012] font-bold uppercase tracking-wider text-xs py-3 px-3 rounded-xl hover:bg-[#E5C158] shadow-md cursor-pointer flex justify-center items-center gap-2 transition-colors"
+            >
+              <FileText className="w-4 h-4 flex-shrink-0" />
+              Cetak Struk
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSendWhatsApp}
+              className="w-full min-h-[48px] status-success border font-bold uppercase tracking-wider text-xs py-3 px-3 rounded-xl cursor-pointer flex justify-center items-center gap-2 transition-colors"
+            >
+              <MessageCircle className="w-4 h-4 flex-shrink-0" />
+              Kirim via WhatsApp
+            </button>
+          </div>
 
           <button
             onClick={onClose}

@@ -1064,6 +1064,8 @@ export default function POSTerminalView({
         setVoidReason={setVoidReason}
         handleVoidTransaction={handleVoidTransaction}
         isVoiding={isVoiding}
+        transactionId={lastTransactionId}
+        defaultWhatsApp={CHECKOUT_V2_ENABLED ? captureWA : ''}
       />
 
       {/* Customer Post-Checkout Capture link (V2) */}
