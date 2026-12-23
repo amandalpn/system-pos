@@ -487,7 +487,7 @@ export default function App() {
   const averageTicketSize = useMemo(() => selectAverageTicketSize(totalSalesToday, successTransactionsCount), [totalSalesToday, successTransactionsCount]);
   const paymentMethodSplits = useMemo(() => selectPaymentMethodSplits(onlineSalesData.rawTxs, offlineQueue), [onlineSalesData.rawTxs, offlineQueue]);
   const membershipTierCounts = useMemo(() => selectMembershipTierCounts(customers), [customers]);
-  const shiftSummary = useMemo(() => selectShiftSummary(activeShift, onlineSalesData.rawTxs), [activeShift, onlineSalesData.rawTxs]);
+  const shiftSummary = useMemo(() => selectShiftSummary(activeShift, onlineSalesData.rawTxs, offlineQueue), [activeShift, onlineSalesData.rawTxs, offlineQueue]);
   const bookingStats = useMemo(() => selectBookingStatistics(appointments), [appointments]);
   const systemDiagnostics = useMemo(() => selectSystemDiagnostics(userRole, systemSnapshot, clockDrift, integrityReport), [userRole, systemSnapshot, clockDrift, integrityReport]);
   const safeModeViewModel = useMemo(() => ({

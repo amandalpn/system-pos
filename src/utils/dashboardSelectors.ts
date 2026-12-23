@@ -10,6 +10,8 @@ export interface SelectorOfflineQueueItem {
     total_amount?: number;
     customer_id?: string | null;
     service_ids?: string[];
+    payment_method?: 'Cash' | 'QRIS' | 'Bank Transfer' | null;
+    shift_id?: string | null;
     operator_name?: string;
     starting_cash?: number;
     actual_cash?: number;
@@ -23,6 +25,7 @@ export interface SelectorOnlineTransaction {
   total_amount: number;
   customer_id?: string | null;
   payment_method: 'Cash' | 'QRIS' | 'Bank Transfer';
+  shift_id?: string | null;
   created_at?: string;
   transaction_items?: Array<{ service_id: string }>;
 }
@@ -269,11 +272,12 @@ export function selectMembershipTierCounts(customers: any[]): { Platinum: number
 
 /**
  * Formulates the active cashier shift summary.
- * expected_cash = starting_cash + online Cash sales.
+ * expected_cash = starting_cash + online Cash sales (filtered by shift_id) + offline queued Cash sales (filtered by shift_id).
  */
 export function selectShiftSummary(
   activeShift: any,
-  onlineTxs: SelectorOnlineTransaction[]
+  onlineTxs: SelectorOnlineTransaction[],
+  offlineQueue: SelectorOfflineQueueItem[] = []
 ): {
   id?: string;
   operatorName: string;
@@ -294,16 +298,33 @@ export function selectShiftSummary(
   }
 
   const startingCash = Number(activeShift.starting_cash) || 0;
-  
-  // Calculate online cash transactions sum
+  const onlineTxIds = new Set<string>();
+
+  // Calculate online cash transactions sum for this active shift
   let onlineCashSum = 0;
   if (Array.isArray(onlineTxs)) {
     onlineCashSum = onlineTxs
-      .filter(tx => tx.payment_method === 'Cash')
-      .reduce((sum, tx) => sum + Number(tx.total_amount), 0);
+      .filter(tx => tx.payment_method === 'Cash' && tx.shift_id === activeShift.id)
+      .reduce((sum, tx) => {
+        onlineTxIds.add(tx.id);
+        return sum + (Number(tx.total_amount) || 0);
+      }, 0);
   }
 
-  const expectedCash = startingCash + onlineCashSum;
+  // Include offline queued cash transactions for this active shift (excluding any already synced)
+  let offlineCashSum = 0;
+  if (Array.isArray(offlineQueue)) {
+    offlineCashSum = offlineQueue
+      .filter(item =>
+        item.type === 'CREATE_TRANSACTION' &&
+        !onlineTxIds.has(item.id) &&
+        item.metadata?.payment_method === 'Cash' &&
+        item.metadata?.shift_id === activeShift.id
+      )
+      .reduce((sum, item) => sum + (Number(item.metadata?.total_amount) || 0), 0);
+  }
+
+  const expectedCash = startingCash + onlineCashSum + offlineCashSum;
 
   // Calculate shift duration
   let shiftDuration = '00:00';

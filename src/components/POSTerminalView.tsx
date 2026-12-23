@@ -239,7 +239,41 @@ export default function POSTerminalView({
     if (!activeShift?.id || !actualCashInput || !isAuthReady) return;
 
     const actualCash = parseFloat(actualCashInput);
-    const expectedCash = activeShift.expected_cash;
+    const startingCash = Number(activeShift.starting_cash) || 0;
+    let onlineCashSum = 0;
+    const onlineTxIds = new Set<string>();
+
+    if (isOnline) {
+      try {
+        const { supabase } = await import('../lib/supabaseClient');
+        const { data: shiftCashTxs, error: cashErr } = await supabase
+          .from('transactions')
+          .select('id, total_amount')
+          .eq('shift_id', activeShift.id)
+          .eq('status', 'Done')
+          .eq('payment_method', 'Cash');
+
+        if (!cashErr && Array.isArray(shiftCashTxs)) {
+          shiftCashTxs.forEach((tx: any) => {
+            onlineTxIds.add(tx.id);
+            onlineCashSum += Number(tx.total_amount) || 0;
+          });
+        }
+      } catch (err) {
+        console.warn('Failed to fetch online shift cash transactions, using offline queue only:', err);
+      }
+    }
+
+    const offlineCashSum = (offlineQueue || [])
+      .filter((item: any) =>
+        item.type === 'CREATE_TRANSACTION' &&
+        !onlineTxIds.has(item.id) &&
+        item.metadata?.payment_method === 'Cash' &&
+        item.metadata?.shift_id === activeShift.id
+      )
+      .reduce((sum: number, item: any) => sum + (Number(item.metadata?.total_amount) || 0), 0);
+
+    const expectedCash = startingCash + onlineCashSum + offlineCashSum;
 
     const payload = {
       id: activeShift.id,
@@ -472,6 +506,7 @@ export default function POSTerminalView({
       customer_name: finalCustomerName,
       customer_phone: finalCustomerPhone,
       processed_by: cleanCashierId,
+      shift_id: activeShift?.id || undefined,
       operator_name: activeShift?.operator_name || undefined,
       appointment_id: activeAppointmentId,
       discount_id: activeCustomer.discount_id || undefined,
@@ -506,6 +541,7 @@ export default function POSTerminalView({
           customer_name: tx.customer_name,
           customer_phone: tx.customer_phone,
           processed_by: tx.processed_by,
+          shift_id: tx.shift_id || null,
           appointment_id: tx.appointment_id || null,
           discount_id: tx.discount_id || null,
           discount_amount: tx.discount_amount,
