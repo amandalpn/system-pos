@@ -1,6 +1,7 @@
 import React from 'react';
-import { CheckCircle, FileText, Phone, Instagram, MapPin, Sparkle, Heart, Wallet, RotateCcw, MessageCircle } from 'lucide-react';
+import { CheckCircle, FileText, Phone, Instagram, MapPin, Sparkle, Heart, Wallet, RotateCcw, MessageCircle, AlertCircle } from 'lucide-react';
 import { CartItem, Customer, Discount, CashShift } from '../../types';
+import { verifyOwnerVoidPin } from '../../utils/voidPin';
 
 function normalizeWhatsAppNumber(raw: string): string {
   const digits = raw.replace(/\D/g, '');
@@ -64,6 +65,8 @@ export default function ReceiptModal({
   // State to capture actual cash received from customer & optional WhatsApp number
   const [customCashPaid, setCustomCashPaid] = React.useState<string>('');
   const [whatsappNumber, setWhatsappNumber] = React.useState<string>('');
+  const [ownerPin, setOwnerPin] = React.useState<string>('');
+  const [pinError, setPinError] = React.useState<string>('');
 
   React.useEffect(() => {
     if (isOpen) {
@@ -74,6 +77,8 @@ export default function ReceiptModal({
           : '');
       setWhatsappNumber(initialPhone);
       setCustomCashPaid('');
+      setOwnerPin('');
+      setPinError('');
     }
   }, [isOpen, defaultWhatsApp, activeCustomer?.phone]);
 
@@ -421,28 +426,58 @@ export default function ReceiptModal({
               Void Transaksi (Pembatalan)
             </button>
           ) : (
-            <div className="bg-[#22252C] border border-white/10 rounded-2xl p-3.5 space-y-3.5 mt-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-red-400 text-left">Alasan Void Transaksi:</p>
+            <div className="bg-[#22252C] border border-white/10 rounded-2xl p-3.5 space-y-3 mt-2 text-left">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-red-400">
+                Void Transaksi (Wajib PIN Owner):
+              </p>
               <input
                 type="text"
                 value={voidReason}
                 onChange={(e) => setVoidReason(e.target.value)}
-                placeholder="Contoh: Salah input harga / Salah item..."
-                className="w-full text-xs p-2.5 rounded-xl border border-white/10 bg-[#181A1F] focus:outline-none focus:border-[#D4AF37] text-zinc-100 placeholder-zinc-500 font-semibold"
+                placeholder="Alasan void (misal: Salah input item)..."
+                className="w-full min-h-[44px] text-xs p-2.5 rounded-xl border border-white/10 bg-[#181A1F] focus:outline-none focus:border-[#D4AF37] text-zinc-100 font-semibold"
               />
+              <input
+                type="password"
+                inputMode="numeric"
+                value={ownerPin}
+                onChange={(e) => {
+                  setOwnerPin(e.target.value);
+                  if (pinError) setPinError('');
+                }}
+                placeholder="PIN Owner (default: 123456)"
+                className="w-full min-h-[44px] text-xs p-2.5 rounded-xl border border-white/10 bg-[#181A1F] focus:outline-none focus:border-[#D4AF37] text-zinc-100 font-mono font-semibold"
+              />
+              {pinError && (
+                <p className="text-[11px] font-bold text-red-400 flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                  {pinError}
+                </p>
+              )}
               <div className="flex gap-2 font-sans">
                 <button
-                  onClick={() => setShowVoidInput(false)}
-                  className="flex-1 min-h-[44px] bg-[#181A1F] border border-white/10 text-zinc-200 font-bold uppercase tracking-wider text-[9px] py-2 rounded-xl cursor-pointer hover:bg-white/5"
+                  onClick={() => {
+                    setShowVoidInput(false);
+                    setOwnerPin('');
+                    setPinError('');
+                  }}
+                  className="flex-1 min-h-[44px] bg-[#181A1F] border border-white/10 text-zinc-200 font-bold uppercase tracking-wider text-[10px] py-2 rounded-xl cursor-pointer hover:bg-white/5"
                 >
                   Batal
                 </button>
                 <button
-                  onClick={handleVoidTransaction}
-                  disabled={isVoiding || !voidReason.trim()}
-                  className="flex-1 min-h-[44px] bg-red-600 text-white font-bold uppercase tracking-wider text-[9px] py-2 rounded-xl cursor-pointer hover:bg-red-500 disabled:opacity-50"
+                  onClick={() => {
+                    if (!verifyOwnerVoidPin(ownerPin)) {
+                      setPinError('PIN Owner salah. Void dibatalkan.');
+                      return;
+                    }
+                    setPinError('');
+                    handleVoidTransaction();
+                  }}
+                  disabled={isVoiding || !voidReason.trim() || !ownerPin.trim()}
+                  className="flex-1 min-h-[44px] bg-red-600 text-white font-bold uppercase tracking-wider text-[10px] py-2 rounded-xl cursor-pointer hover:bg-red-500 disabled:opacity-50"
                 >
-                  {isVoiding ? 'Memproses...' : 'Konfirmasi'}
+                  {isVoiding ? 'Memproses...' : 'Konfirmasi Void'}
                 </button>
               </div>
             </div>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, Plus, ShoppingBag, Lock } from 'lucide-react';
+import { Search, Plus, ShoppingBag, Lock, History } from 'lucide-react';
 import { Treatment, CartItem } from '../../types';
 
 interface ProductCatalogProps {
@@ -9,6 +9,7 @@ interface ProductCatalogProps {
   searchTerm: string;
   setSearchTerm: (term: string) => void;
   onOpenCloseShift: () => void;
+  onOpenTodayHistory?: () => void;
 }
 
 export default function ProductCatalog({
@@ -17,7 +18,8 @@ export default function ProductCatalog({
   addToCart,
   searchTerm,
   setSearchTerm,
-  onOpenCloseShift
+  onOpenCloseShift,
+  onOpenTodayHistory
 }: ProductCatalogProps) {
   // Group by category for cleaner browsing
   const categories = Array.from(new Set(filteredTreatments.map(t => t.kategori)));
@@ -49,13 +51,24 @@ export default function ProductCatalog({
             <p className="text-[11px] text-zinc-400 font-medium mt-0.5">Pilih layanan dari katalog Noir Cut Barbershop.</p>
           </div>
 
-          <button
-            onClick={onOpenCloseShift}
-            className="min-h-[48px] bg-[#22252C] text-zinc-200 border border-white/10 hover:bg-[#D4AF37] hover:text-[#0F1012] hover:border-[#D4AF37] font-bold px-4 py-2 rounded-xl text-[10px] uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-md flex-shrink-0"
-          >
-            <Lock className="w-3.5 h-3.5" />
-            Tutup Shift
-          </button>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {onOpenTodayHistory && (
+              <button
+                onClick={onOpenTodayHistory}
+                className="min-h-[48px] bg-[#22252C] text-zinc-200 border border-white/10 hover:border-[#D4AF37] hover:text-[#D4AF37] font-bold px-3.5 py-2 rounded-xl text-[10px] uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer shadow-md"
+              >
+                <History className="w-3.5 h-3.5" />
+                <span>Riwayat</span>
+              </button>
+            )}
+            <button
+              onClick={onOpenCloseShift}
+              className="min-h-[48px] bg-[#22252C] text-zinc-200 border border-white/10 hover:bg-[#D4AF37] hover:text-[#0F1012] hover:border-[#D4AF37] font-bold px-4 py-2 rounded-xl text-[10px] uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-md"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              Tutup Shift
+            </button>
+          </div>
         </div>
 
         {/* Treatments Grid */}

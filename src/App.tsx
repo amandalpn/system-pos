@@ -221,7 +221,7 @@ export default function App() {
 
   const [notificationsCount, setNotificationsCount] = useState(1);
   const [notifications, setNotifications] = useState<string[]>([
-    'Selamat datang kembali di AuraDesk - Dashboard Siap Digunakan.'
+    'Selamat datang kembali di Noir Cut Barbershop — Sistem Kasir Siap Digunakan.'
   ]);
 
   // Network connection state reading from native browser API

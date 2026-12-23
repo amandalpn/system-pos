@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { RefreshCw, Banknote, AlertCircle, Sparkles } from 'lucide-react';
+import { RefreshCw, Banknote, AlertCircle, History, FileText, Ban, X } from 'lucide-react';
 import { Treatment, CartItem, Customer, Discount, CashShift, OfflineTransaction, Therapist } from '../types';
 import { safeAddToQueue, saveActiveShift, loadActiveShift, clearActiveShift, openSecureDB, updateQueuedTransactionCustomer } from '../utils/storageEngine';
 import { compressImage } from '../lib/imageCompressor';
 import { getFlag } from '../utils/featureFlags';
+import { verifyOwnerVoidPin } from '../utils/voidPin';
 
 // Import newly refactored subcomponents
 import ProductCatalog from './pos/ProductCatalog';
@@ -128,6 +129,35 @@ export default function POSTerminalView({
   const [voidReason, setVoidReason] = useState('');
   const [isVoiding, setIsVoiding] = useState(false);
   const [showVoidInput, setShowVoidInput] = useState(false);
+
+  // Today's Transaction History & Reprint States
+  const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+  const [todayHistory, setTodayHistory] = useState<Array<{
+    id: string;
+    createdAt: string;
+    customerName: string;
+    paymentMethod: 'Cash' | 'QRIS' | 'Bank Transfer';
+    totalAmount: number;
+    discountAmount: number;
+    status: string;
+    isOfflineOnly?: boolean;
+    items: CartItem[];
+  }>>([]);
+  const [reprintTx, setReprintTx] = useState<{
+    id: string;
+    customerName: string;
+    paymentMethod: 'Cash' | 'QRIS' | 'Bank Transfer';
+    subtotal: number;
+    discountAmount: number;
+    grandTotal: number;
+    cart: CartItem[];
+  } | null>(null);
+  const [historyVoidTarget, setHistoryVoidTarget] = useState<{ id: string; shortId: string; customerName: string } | null>(null);
+  const [historyVoidReason, setHistoryVoidReason] = useState('');
+  const [historyVoidPin, setHistoryVoidPin] = useState('');
+  const [historyVoidPinError, setHistoryVoidPinError] = useState('');
+  const [isHistoryVoiding, setIsHistoryVoiding] = useState(false);
 
   // --- Shift / Cash Harian ---
   const [activeShift, setActiveShift] = useState<CashShift | null>(null);
@@ -747,6 +777,12 @@ export default function POSTerminalView({
 
   const handleCloseReceipt = () => {
     setIsCheckoutSuccessOpen(false);
+    if (reprintTx) {
+      setReprintTx(null);
+      setVoidReason('');
+      setShowVoidInput(false);
+      return;
+    }
     setCart([]);
     setSenderName('');
     setCompressedImageMeta(null);
@@ -756,8 +792,203 @@ export default function POSTerminalView({
     setShowVoidInput(false);
   };
 
+  const loadTodayHistory = async () => {
+    setIsHistoryLoading(true);
+    try {
+      const formatter = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Jakarta',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      });
+      const parts = formatter.formatToParts(new Date());
+      const m = parts.find((p) => p.type === 'month')!.value;
+      const d = parts.find((p) => p.type === 'day')!.value;
+      const y = parts.find((p) => p.type === 'year')!.value;
+      const startOfDayIso = `${y}-${m}-${d}T00:00:00+07:00`;
+      const startOfDayMs = new Date(startOfDayIso).getTime();
+
+      const treatmentMap = new Map(treatments.map((t) => [t.id, t]));
+      const therapistMap = new Map(therapists.map((t) => [t.id, t.nama]));
+      const onlineIds = new Set<string>();
+      const combined: typeof todayHistory = [];
+
+      if (isOnline) {
+        try {
+          const { supabase } = await import('../lib/supabaseClient');
+          const { data: onlineTxs, error } = await supabase
+            .from('transactions')
+            .select(`
+              id,
+              total_amount,
+              discount_amount,
+              payment_method,
+              status,
+              customer_name,
+              created_at,
+              transaction_items (
+                service_id,
+                price_at_sale
+              )
+            `)
+            .gte('created_at', startOfDayIso)
+            .order('created_at', { ascending: false });
+
+          if (!error && Array.isArray(onlineTxs)) {
+            // Optional capster_id enrichment
+            const capsterByTx = new Map<string, Array<{ capster_id?: string | null }>>();
+            if (onlineTxs.length > 0) {
+              try {
+                const { data: capItems, error: capErr } = await supabase
+                  .from('transaction_items')
+                  .select('transaction_id, capster_id')
+                  .in('transaction_id', onlineTxs.map((t: any) => t.id));
+                if (!capErr && Array.isArray(capItems)) {
+                  capItems.forEach((ci: any) => {
+                    const list = capsterByTx.get(ci.transaction_id) || [];
+                    list.push(ci);
+                    capsterByTx.set(ci.transaction_id, list);
+                  });
+                }
+              } catch {
+                // Ignore safely if capster_id not yet migrated
+              }
+            }
+
+            onlineTxs.forEach((tx: any) => {
+              onlineIds.add(tx.id);
+              const capList = capsterByTx.get(tx.id) || [];
+              const mappedItems: CartItem[] = (tx.transaction_items || []).map((ti: any, idx: number) => {
+                const foundTreatment = treatmentMap.get(ti.service_id);
+                const capId = capList[idx]?.capster_id || undefined;
+                return {
+                  treatment: foundTreatment || {
+                    id: ti.service_id,
+                    nama_layanan: 'Layanan',
+                    harga_jual: Number(ti.price_at_sale) || 0,
+                    kategori: 'Barbershop',
+                    description: '',
+                    availableOffline: true,
+                    is_active: true,
+                  },
+                  quantity: 1,
+                  capster_id: capId,
+                  capster_name: capId ? therapistMap.get(capId) : undefined,
+                };
+              });
+
+              combined.push({
+                id: tx.id,
+                createdAt: tx.created_at,
+                customerName: tx.customer_name || 'Walk-in Guest',
+                paymentMethod: tx.payment_method || 'Cash',
+                totalAmount: Number(tx.total_amount) || 0,
+                discountAmount: Number(tx.discount_amount) || 0,
+                status: tx.status || 'Done',
+                items: mappedItems,
+              });
+            });
+          }
+        } catch (err) {
+          console.warn('Failed to fetch today history from Supabase:', err);
+        }
+      }
+
+      // Include offline queued transactions from today
+      if (Array.isArray(offlineQueue)) {
+        offlineQueue.forEach((qItem: any) => {
+          if (qItem.type !== 'CREATE_TRANSACTION' || onlineIds.has(qItem.id)) return;
+          const qTime = qItem.created_at ? new Date(qItem.created_at).getTime() : Date.now();
+          if (qTime < startOfDayMs) return;
+
+          const mappedItems: CartItem[] = (qItem.metadata?.cart_items || []).map((ci: any) => {
+            const foundTreatment = treatmentMap.get(ci.service_id);
+            return {
+              treatment: foundTreatment || {
+                id: ci.service_id,
+                nama_layanan: 'Layanan',
+                harga_jual: Number(ci.price_at_sale) || 0,
+                kategori: 'Barbershop',
+                description: '',
+                availableOffline: true,
+                is_active: true,
+              },
+              quantity: Number(ci.quantity) || 1,
+              capster_id: ci.capster_id || undefined,
+              capster_name: ci.capster_name || (ci.capster_id ? therapistMap.get(ci.capster_id) : undefined),
+            };
+          });
+
+          combined.push({
+            id: qItem.id,
+            createdAt: qItem.created_at || new Date().toISOString(),
+            customerName: 'Pelanggan (Offline)',
+            paymentMethod: qItem.metadata?.payment_method || 'Cash',
+            totalAmount: Number(qItem.metadata?.total_amount) || 0,
+            discountAmount: 0,
+            status: 'Antrean Offline',
+            isOfflineOnly: true,
+            items: mappedItems,
+          });
+        });
+      }
+
+      combined.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      setTodayHistory(combined);
+    } finally {
+      setIsHistoryLoading(false);
+    }
+  };
+
+  const handleOpenTodayHistory = () => {
+    setIsHistoryModalOpen(true);
+    loadTodayHistory();
+  };
+
+  const handleConfirmHistoryVoid = async () => {
+    if (!historyVoidTarget || !historyVoidReason.trim()) return;
+    if (!verifyOwnerVoidPin(historyVoidPin)) {
+      setHistoryVoidPinError('PIN Owner salah. Void dibatalkan.');
+      return;
+    }
+
+    setIsHistoryVoiding(true);
+    try {
+      if (isOnline) {
+        const { supabase } = await import('../lib/supabaseClient');
+        const { error } = await supabase
+          .from('transactions')
+          .update({
+            status: 'Voided',
+            voided_by: currentUser?.id || 'd0000000-0000-0000-0000-000000000001',
+            voided_at: new Date().toISOString(),
+            void_reason: historyVoidReason.trim(),
+          })
+          .eq('id', historyVoidTarget.id);
+
+        if (error) throw error;
+        setHistoryVoidTarget(null);
+        setHistoryVoidReason('');
+        setHistoryVoidPin('');
+        setHistoryVoidPinError('');
+        await loadTodayHistory();
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('global-sync-complete'));
+        }
+      } else {
+        setHistoryVoidPinError('Anda sedang offline. Void hanya dapat dilakukan saat online.');
+      }
+    } catch (err) {
+      console.error('Failed to void transaction from history:', err);
+      setHistoryVoidPinError('Gagal melakukan void transaksi.');
+    } finally {
+      setIsHistoryVoiding(false);
+    }
+  };
+
   const handleVoidTransaction = async () => {
-    if (!lastTransactionId || !voidReason.trim()) return;
+    const targetId = reprintTx?.id || lastTransactionId;
+    if (!targetId || !voidReason.trim()) return;
     setIsVoiding(true);
     try {
       if (isOnline) {
@@ -767,9 +998,12 @@ export default function POSTerminalView({
           voided_by: currentUser?.id || 'd0000000-0000-0000-0000-000000000001',
           voided_at: new Date().toISOString(),
           void_reason: voidReason
-        }).eq('id', lastTransactionId);
+        }).eq('id', targetId);
 
         if (error) throw error;
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('global-sync-complete'));
+        }
         alert('Transaksi berhasil di-void.');
       } else {
         alert('Anda sedang offline. Void hanya dapat dilakukan secara online.');
@@ -934,6 +1168,7 @@ export default function POSTerminalView({
           searchTerm={searchTerm}
           setSearchTerm={setSearchTerm}
           onOpenCloseShift={() => setIsCloseShiftModalOpen(true)}
+          onOpenTodayHistory={handleOpenTodayHistory}
         />
       </div>
 
@@ -1043,30 +1278,235 @@ export default function POSTerminalView({
 
       {/* Receipt success & thermal printer preview Modal */}
       <ReceiptModal
-        isOpen={isCheckoutSuccessOpen}
+        isOpen={isCheckoutSuccessOpen || Boolean(reprintTx)}
         onClose={handleCloseReceipt}
         activeShift={activeShift}
-        capturedCustomerName={capturedCustomerName}
-        activeCustomer={activeCustomer}
-        CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
-        paymentMethod={paymentMethod}
+        capturedCustomerName={reprintTx ? reprintTx.customerName : capturedCustomerName}
+        activeCustomer={
+          reprintTx
+            ? { ...activeCustomer, name: reprintTx.customerName }
+            : activeCustomer
+        }
+        CHECKOUT_V2_ENABLED={reprintTx ? true : CHECKOUT_V2_ENABLED}
+        paymentMethod={reprintTx ? reprintTx.paymentMethod : paymentMethod}
         isOnline={isOnline}
         offlineVerificationMode={offlineVerificationMode}
         senderName={senderName}
-        cart={cart}
-        subtotal={subtotal}
-        discountAmount={discountAmount}
-        activeDiscount={activeDiscount}
-        grandTotal={grandTotal}
+        cart={reprintTx ? reprintTx.cart : cart}
+        subtotal={reprintTx ? reprintTx.subtotal : subtotal}
+        discountAmount={reprintTx ? reprintTx.discountAmount : discountAmount}
+        activeDiscount={reprintTx ? null : activeDiscount}
+        grandTotal={reprintTx ? reprintTx.grandTotal : grandTotal}
         showVoidInput={showVoidInput}
         setShowVoidInput={setShowVoidInput}
         voidReason={voidReason}
         setVoidReason={setVoidReason}
         handleVoidTransaction={handleVoidTransaction}
         isVoiding={isVoiding}
-        transactionId={lastTransactionId}
-        defaultWhatsApp={CHECKOUT_V2_ENABLED ? captureWA : ''}
+        transactionId={reprintTx ? reprintTx.id : lastTransactionId}
+        defaultWhatsApp={reprintTx ? '' : (CHECKOUT_V2_ENABLED ? captureWA : '')}
       />
+
+      {/* Riwayat Transaksi Hari Ini Modal */}
+      {isHistoryModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setIsHistoryModalOpen(false)} />
+          <div className="relative bg-[#181A1F] text-zinc-100 max-w-2xl w-full rounded-3xl p-6 shadow-2xl border border-white/10 max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2">
+                <History className="w-5 h-5 text-[#D4AF37]" />
+                <div>
+                  <h3 className="text-base font-bold text-zinc-100">Riwayat Transaksi Hari Ini</h3>
+                  <p className="text-[11px] text-zinc-400">Cetak ulang struk atau lakukan Void (wajib PIN Owner).</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsHistoryModalOpen(false)}
+                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-[#22252C] border border-white/10 text-zinc-300 hover:text-zinc-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto py-4 space-y-3">
+              {isHistoryLoading ? (
+                <div className="py-12 text-center text-xs text-zinc-400 font-semibold">
+                  Memuat transaksi hari ini...
+                </div>
+              ) : todayHistory.length === 0 ? (
+                <div className="py-12 text-center bg-[#14161A] border border-dashed border-white/10 rounded-2xl">
+                  <p className="text-xs font-bold text-zinc-300">Belum ada transaksi hari ini</p>
+                </div>
+              ) : (
+                todayHistory.map((tx) => {
+                  const timeStr = new Date(tx.createdAt).toLocaleTimeString('id-ID', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  });
+                  const shortId = `#${tx.id.slice(0, 8).toUpperCase()}`;
+                  const isVoided = tx.status === 'Voided';
+
+                  return (
+                    <div
+                      key={tx.id}
+                      className="bg-[#14161A] border border-white/10 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-mono font-bold text-[#D4AF37]">{shortId}</span>
+                          <span className="text-xs font-mono text-zinc-400">{timeStr}</span>
+                          <span className="text-xs font-bold text-zinc-100 truncate">{tx.customerName}</span>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase ${
+                              isVoided
+                                ? 'status-error'
+                                : tx.isOfflineOnly
+                                ? 'status-warning'
+                                : 'status-success'
+                            }`}
+                          >
+                            {isVoided ? 'Void' : tx.isOfflineOnly ? 'Offline Queue' : 'Lunas'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-zinc-400 truncate">
+                          {tx.items.length > 0
+                            ? tx.items
+                                .map(
+                                  (it) =>
+                                    `${it.treatment.nama_layanan}${it.capster_name ? ` (${it.capster_name})` : ''}`
+                                )
+                                .join(', ')
+                            : 'Detail layanan'}
+                        </p>
+                        <p className="text-xs font-bold font-mono text-zinc-100">
+                          Rp {tx.totalAmount.toLocaleString('id-ID')} · <span className="text-zinc-400 font-sans font-semibold">{tx.paymentMethod}</span>
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <button
+                          onClick={() => {
+                            const computedSubtotal = tx.items.reduce(
+                              (sum, it) => sum + it.treatment.harga_jual * it.quantity,
+                              0
+                            );
+                            setReprintTx({
+                              id: tx.id,
+                              customerName: tx.customerName,
+                              paymentMethod: tx.paymentMethod,
+                              subtotal: computedSubtotal > 0 ? computedSubtotal : tx.totalAmount + tx.discountAmount,
+                              discountAmount: tx.discountAmount,
+                              grandTotal: tx.totalAmount,
+                              cart: tx.items,
+                            });
+                            setIsHistoryModalOpen(false);
+                          }}
+                          className="min-h-[44px] px-3 py-2 rounded-xl bg-[#22252C] border border-white/10 text-zinc-100 hover:border-[#D4AF37] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-[#D4AF37]" />
+                          Struk
+                        </button>
+
+                        {!isVoided && !tx.isOfflineOnly && (
+                          <button
+                            onClick={() => {
+                              setHistoryVoidTarget({
+                                id: tx.id,
+                                shortId,
+                                customerName: tx.customerName,
+                              });
+                              setHistoryVoidReason('');
+                              setHistoryVoidPin('');
+                              setHistoryVoidPinError('');
+                            }}
+                            className="min-h-[44px] px-3 py-2 rounded-xl status-error border text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Ban className="w-3.5 h-3.5" />
+                            Void
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Owner PIN Void Confirmation Modal (from History) */}
+      {historyVoidTarget && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setHistoryVoidTarget(null)} />
+          <div className="relative bg-[#181A1F] text-zinc-100 max-w-sm w-full rounded-3xl p-6 shadow-2xl border border-white/10 space-y-4">
+            <div>
+              <h3 className="text-base font-bold text-red-400 flex items-center gap-2">
+                <Ban className="w-5 h-5" />
+                Void Transaksi {historyVoidTarget.shortId}
+              </h3>
+              <p className="text-xs text-zinc-400 mt-1">
+                Pelanggan: <strong className="text-zinc-200">{historyVoidTarget.customerName}</strong>. Masukkan alasan dan PIN Owner untuk melanjutkan.
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 block">
+                  Alasan Void *
+                </label>
+                <input
+                  type="text"
+                  value={historyVoidReason}
+                  onChange={(e) => setHistoryVoidReason(e.target.value)}
+                  placeholder="Contoh: Salah input item / Batal..."
+                  className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 block">
+                  PIN Owner * (Default: 123456)
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  value={historyVoidPin}
+                  onChange={(e) => {
+                    setHistoryVoidPin(e.target.value);
+                    if (historyVoidPinError) setHistoryVoidPinError('');
+                  }}
+                  placeholder="Masukkan PIN Owner..."
+                  className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-semibold text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
+                />
+              </div>
+
+              {historyVoidPinError && (
+                <p className="text-xs font-bold text-red-400 flex items-center gap-1.5">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                  {historyVoidPinError}
+                </p>
+              )}
+            </div>
+
+            <div className="flex gap-2.5 pt-1">
+              <button
+                onClick={() => setHistoryVoidTarget(null)}
+                className="flex-1 min-h-[48px] bg-[#22252C] border border-white/10 text-zinc-200 font-bold text-xs uppercase tracking-wider rounded-xl cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                onClick={handleConfirmHistoryVoid}
+                disabled={isHistoryVoiding || !historyVoidReason.trim() || !historyVoidPin.trim()}
+                className="flex-1 min-h-[48px] bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl cursor-pointer disabled:opacity-50"
+              >
+                {isHistoryVoiding ? 'Memproses...' : 'Konfirmasi Void'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Customer Post-Checkout Capture link (V2) */}
       <CustomerSelector
