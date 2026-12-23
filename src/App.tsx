@@ -26,7 +26,8 @@ import {
   Download,
   Smartphone,
   Sun,
-  Moon
+  Moon,
+  ListOrdered
 } from 'lucide-react';
 
 import Sidebar from './components/Sidebar';
@@ -38,6 +39,7 @@ import { lazy, Suspense } from 'react';
 import { DashboardSkeleton, CustomerDBSkeleton } from './components/Skeletons';
 
 const DashboardView = lazy(() => import('./components/DashboardView'));
+const QueueView = lazy(() => import('./components/QueueView'));
 const CustomerDBView = lazy(() => import('./components/CustomerDBView'));
 const ServiceCatalogView = lazy(() => import('./components/ServiceCatalogView'));
 const AppointmentsView = lazy(() => import('./components/AppointmentsView'));
@@ -1263,6 +1265,7 @@ export default function App() {
     switch(currentTab) {
       case 'dashboard': return 'Dashboard';
       case 'pos': return 'POS Terminal';
+      case 'queue': return 'Antrean Walk-in';
       case 'customers': return 'Basis Data Pelanggan';
       case 'catalog': return 'Katalog Layanan';
       case 'appointments': return 'Jadwal Janji Temu';
@@ -1548,6 +1551,22 @@ export default function App() {
             )
           )}
  
+          {currentTab === 'queue' && (
+            <Suspense fallback={
+              <div className="bg-[#181A1F] border border-white/10 rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
+                <div className="w-8 h-8 border-4 border-[#D4AF37] border-t-transparent rounded-full animate-spin mx-auto" />
+                <p className="text-xs text-zinc-300 font-semibold">Memuat Papan Antrean...</p>
+              </div>
+            }>
+              <QueueView
+                treatments={treatments}
+                therapists={therapists}
+                userRole={userRole}
+                onGoToPOS={() => handleTabChange('pos')}
+              />
+            </Suspense>
+          )}
+
           {currentTab === 'customers' && (
             <Suspense fallback={<CustomerDBSkeleton />}>
               <CustomerDBView 
@@ -1863,6 +1882,13 @@ export default function App() {
                   <span>Dashboard</span>
                 </button>
               )}
+              <button 
+                onClick={() => { setCurrentTab('queue'); setIsMobileMenuOpen(false); }}
+                className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'queue' ? 'bg-[#D4AF37]/15 border-[#D4AF37]/40 text-[#D4AF37] font-bold' : 'border-white/10 text-zinc-300 hover:bg-white/5'}`}
+              >
+                <ListOrdered className="w-4 h-4 text-[#D4AF37]" />
+                <span>Antrean Walk-in</span>
+              </button>
               <button 
                 onClick={() => { setCurrentTab('catalog'); setIsMobileMenuOpen(false); }}
                 className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'catalog' ? 'bg-[#D4AF37]/15 border-[#D4AF37]/40 text-[#D4AF37] font-bold' : 'border-white/10 text-zinc-300 hover:bg-white/5'}`}

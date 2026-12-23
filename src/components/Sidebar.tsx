@@ -10,7 +10,8 @@ import {
   Scissors,
   LayoutDashboard,
   ChevronRight,
-  X
+  X,
+  ListOrdered
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -39,6 +40,7 @@ export default function Sidebar({
   const navItems = [
     ...(userRole === 'Owner/Manager' ? [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }] : []),
     ...(userRole !== 'Terapis' ? [{ id: 'pos', label: 'Terminal POS', icon: ShoppingBag }] : []),
+    { id: 'queue', label: 'Antrean Walk-in', icon: ListOrdered },
     { id: 'customers', label: 'Basis Data Pelanggan', icon: Users },
     { id: 'catalog', label: 'Katalog Layanan', icon: Bookmark },
     { id: 'appointments', label: 'Matriks Janji Temu', icon: Calendar },
