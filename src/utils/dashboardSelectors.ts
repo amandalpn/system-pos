@@ -10,6 +10,13 @@ export interface SelectorOfflineQueueItem {
     total_amount?: number;
     customer_id?: string | null;
     service_ids?: string[];
+    cart_items?: Array<{
+      service_id: string;
+      price_at_sale: number;
+      quantity: number;
+      capster_id?: string | null;
+      capster_name?: string | null;
+    }>;
     payment_method?: 'Cash' | 'QRIS' | 'Bank Transfer' | null;
     shift_id?: string | null;
     operator_name?: string;
@@ -27,7 +34,11 @@ export interface SelectorOnlineTransaction {
   payment_method: 'Cash' | 'QRIS' | 'Bank Transfer';
   shift_id?: string | null;
   created_at?: string;
-  transaction_items?: Array<{ service_id: string }>;
+  transaction_items?: Array<{
+    service_id: string;
+    price_at_sale?: number;
+    capster_id?: string | null;
+  }>;
 }
 
 const FALLBACK_GUEST_ID = '00000000-0000-0000-0000-000000000000';
@@ -368,6 +379,76 @@ export function selectBookingStatistics(appointments: any[]): {
   });
 
   return stats;
+}
+
+export const DEFAULT_CAPSTER_COMMISSION_RATE = 0.4; // 40% estimasi komisi default per layanan
+
+export interface CapsterCommissionSummary {
+  capsterId: string;
+  capsterName: string;
+  serviceCount: number;
+  grossRevenue: number;
+  estimatedCommission: number;
+}
+
+/**
+ * Aggregates service count and estimated commission per kapster from completed online & queued offline transactions.
+ */
+export function selectCapsterCommissions(
+  onlineTxs: SelectorOnlineTransaction[],
+  offlineQueue: SelectorOfflineQueueItem[] = [],
+  therapists: Array<{ id: string; nama: string }> = [],
+  commissionRate: number = DEFAULT_CAPSTER_COMMISSION_RATE
+): CapsterCommissionSummary[] {
+  const therapistMap = new Map<string, string>();
+  therapists.forEach((t) => {
+    if (t.id) therapistMap.set(t.id, t.nama);
+  });
+
+  const summaryMap = new Map<string, CapsterCommissionSummary>();
+  const onlineTxIds = new Set<string>();
+
+  const accumulate = (capsterId: string, capsterNameFallback: string | null | undefined, amount: number, qty: number) => {
+    const name = therapistMap.get(capsterId) || capsterNameFallback || 'Kapster';
+    const existing = summaryMap.get(capsterId) || {
+      capsterId,
+      capsterName: name,
+      serviceCount: 0,
+      grossRevenue: 0,
+      estimatedCommission: 0
+    };
+    existing.serviceCount += qty;
+    existing.grossRevenue += amount;
+    existing.estimatedCommission = Math.round(existing.grossRevenue * commissionRate);
+    summaryMap.set(capsterId, existing);
+  };
+
+  if (Array.isArray(onlineTxs)) {
+    onlineTxs.forEach((tx) => {
+      onlineTxIds.add(tx.id);
+      tx.transaction_items?.forEach((item) => {
+        if (item.capster_id) {
+          const price = Number(item.price_at_sale) || 0;
+          accumulate(item.capster_id, null, price, 1);
+        }
+      });
+    });
+  }
+
+  if (Array.isArray(offlineQueue)) {
+    offlineQueue.forEach((qItem) => {
+      if (qItem.type !== 'CREATE_TRANSACTION' || onlineTxIds.has(qItem.id)) return;
+      qItem.metadata?.cart_items?.forEach((cItem) => {
+        if (cItem.capster_id) {
+          const qty = Number(cItem.quantity) || 1;
+          const amount = (Number(cItem.price_at_sale) || 0) * qty;
+          accumulate(cItem.capster_id, cItem.capster_name, amount, qty);
+        }
+      });
+    });
+  }
+
+  return Array.from(summaryMap.values()).sort((a, b) => b.estimatedCommission - a.estimatedCommission);
 }
 
 /**

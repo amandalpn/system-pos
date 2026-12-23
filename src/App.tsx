@@ -63,6 +63,7 @@ import {
   selectBookingStatistics,
   selectSystemDiagnostics,
   selectHybridRevenueSeries,
+  selectCapsterCommissions,
   HybridRevenueResult
 } from './utils/dashboardSelectors';
 
@@ -513,6 +514,7 @@ export default function App() {
   const paymentMethodSplits = useMemo(() => selectPaymentMethodSplits(onlineSalesData.rawTxs, offlineQueue), [onlineSalesData.rawTxs, offlineQueue]);
   const membershipTierCounts = useMemo(() => selectMembershipTierCounts(customers), [customers]);
   const shiftSummary = useMemo(() => selectShiftSummary(activeShift, onlineSalesData.rawTxs, offlineQueue), [activeShift, onlineSalesData.rawTxs, offlineQueue]);
+  const capsterCommissions = useMemo(() => selectCapsterCommissions(onlineSalesData.rawTxs, offlineQueue, therapists), [onlineSalesData.rawTxs, offlineQueue, therapists]);
   const bookingStats = useMemo(() => selectBookingStatistics(appointments), [appointments]);
   const systemDiagnostics = useMemo(() => selectSystemDiagnostics(userRole, systemSnapshot, clockDrift, integrityReport), [userRole, systemSnapshot, clockDrift, integrityReport]);
   const safeModeViewModel = useMemo(() => ({
@@ -1498,6 +1500,7 @@ export default function App() {
                   safeModeViewModel={safeModeViewModel}
                   isOnline={isOnline}
                   hybridRevenue={hybridRevenue}
+                  capsterCommissions={capsterCommissions}
                 />
               </Suspense>
             ) : (
@@ -1528,6 +1531,7 @@ export default function App() {
                 currentUser={currentUser}
                 isAuthReady={isAuthReady}
                 offlineQueue={offlineQueue}
+                therapists={therapists}
               />
             ) : (
               <div className="bg-[#181A1F] border border-white/10 rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">

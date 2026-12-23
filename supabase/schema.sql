@@ -155,6 +155,7 @@ CREATE TABLE transaction_items (
     transaction_id UUID NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
     service_id UUID NOT NULL REFERENCES services(id) ON DELETE RESTRICT,
     price_at_sale NUMERIC(12,2) NOT NULL,
+    capster_id UUID REFERENCES therapists(id) ON DELETE SET NULL, -- ID kapster/staf yang mengerjakan layanan (opsional untuk rekap komisi)
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

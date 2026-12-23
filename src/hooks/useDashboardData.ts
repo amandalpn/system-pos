@@ -128,7 +128,8 @@ export function useDashboardData(isOnline: boolean, userRole: string) {
           payment_method,
           shift_id,
           transaction_items (
-            service_id
+            service_id,
+            price_at_sale
           )
         `)
         .eq('status', 'Done')
@@ -138,6 +139,37 @@ export function useDashboardData(isOnline: boolean, userRole: string) {
 
       const todayTxs = allTxs?.filter((tx: any) => tx.created_at && tx.created_at >= startOfDay) || [];
       const yesterdayTxs = allTxs?.filter((tx: any) => tx.created_at && tx.created_at >= startOfYesterday && tx.created_at < startOfDay) || [];
+
+      // Optional capster_id enrichment (safe if DB column hasn't been migrated yet)
+      if (todayTxs.length > 0) {
+        try {
+          const todayIds = todayTxs.map((tx: any) => tx.id);
+          const { data: capsterItems, error: capsterErr } = await supabase
+            .from('transaction_items')
+            .select('transaction_id, service_id, capster_id')
+            .in('transaction_id', todayIds);
+
+          if (!capsterErr && Array.isArray(capsterItems)) {
+            const byTx = new Map<string, any[]>();
+            capsterItems.forEach((ci: any) => {
+              const list = byTx.get(ci.transaction_id) || [];
+              list.push(ci);
+              byTx.set(ci.transaction_id, list);
+            });
+            todayTxs.forEach((tx: any) => {
+              const enriched = byTx.get(tx.id);
+              if (enriched && Array.isArray(tx.transaction_items)) {
+                tx.transaction_items = tx.transaction_items.map((item: any, idx: number) => ({
+                  ...item,
+                  capster_id: enriched[idx]?.capster_id ?? null
+                }));
+              }
+            });
+          }
+        } catch {
+          // Ignore safely if capster_id column is not yet added in Supabase
+        }
+      }
 
       // Query 2: Historical daily revenue aggregates
       let serverRevenue: Array<{ date: string; total: number }> = [];

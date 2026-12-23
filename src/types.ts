@@ -96,6 +96,8 @@ export interface Appointment {
 export interface CartItem {
   treatment: Treatment;
   quantity: number;
+  capster_id?: string;
+  capster_name?: string;
 }
 
 // -------------------------------------------------------------------------
@@ -134,6 +136,8 @@ export interface OfflineTransactionItem {
   service_id: string;
   price_at_sale: number;
   quantity: number;
+  capster_id?: string;
+  capster_name?: string;
 }
 
 // -------------------------------------------------------------------------

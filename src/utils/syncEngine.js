@@ -661,7 +661,8 @@ async function doFlushMutationQueue() {
             const itemsToInsert = mut.payload.cart.map((item) => ({
               transaction_id: mut.payload.id,
               service_id: item.service_id,
-              price_at_sale: item.harga_jual
+              price_at_sale: item.harga_jual,
+              capster_id: item.capster_id || null
             }));
 
             const itemsQuery = supabase

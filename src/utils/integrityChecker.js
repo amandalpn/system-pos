@@ -23,28 +23,10 @@ export async function runIntegrityCheck(supabase, options = {}) {
   }
 
   // === SUPABASE DB CHECKS (online + permission required) ===
+  // Note: RPC check_orphan_transaction_items, check_stale_drafts, dan check_zero_amount_transactions
+  // belum tersedia di supabase/schema.sql sehingga dilewati agar tidak memicu error 404 saat refresh.
   if (runDbChecks && supabase) {
-    try {
-      // Orphan items check
-      const { data: orphans } = await supabase.rpc('check_orphan_transaction_items');
-      if (orphans?.count > 0) {
-        report.dbIssues.push({ type: 'ORPHAN_ITEMS', count: orphans.count, severity: 'HIGH' });
-      }
-
-      // Draft timeout check
-      const { data: staleDrafts } = await supabase.rpc('check_stale_drafts');
-      if (staleDrafts?.count > 0) {
-        report.dbIssues.push({ type: 'STALE_DRAFTS', count: staleDrafts.count, severity: 'MEDIUM' });
-      }
-
-      // Zero-amount done transactions
-      const { data: zeroTx } = await supabase.rpc('check_zero_amount_transactions');
-      if (zeroTx?.count > 0) {
-        report.dbIssues.push({ type: 'ZERO_AMOUNT_DONE', count: zeroTx.count, severity: 'HIGH' });
-      }
-    } catch (err) {
-      report.dbIssues.push({ type: 'DB_CHECK_FAILED', error: err.message, severity: 'MEDIUM' });
-    }
+    // No-op until corresponding RPCs are provisioned in Supabase
   }
 
   // === SEVERITY AGGREGATION ===

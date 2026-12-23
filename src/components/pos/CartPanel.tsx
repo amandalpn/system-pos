@@ -1,6 +1,6 @@
 import React from 'react';
 import { Trash2, FileText, AlertCircle, CloudOff, Camera, CheckCircle, Info, ShoppingBag } from 'lucide-react';
-import { CartItem, Customer, Discount } from '../../types';
+import { CartItem, Customer, Discount, Therapist } from '../../types';
 import PaymentSelector from './PaymentSelector';
 
 interface CartPanelProps {
@@ -29,6 +29,8 @@ interface CartPanelProps {
   paymentMethod: 'Cash' | 'QRIS' | 'Bank Transfer';
   setPaymentMethod: (method: 'Cash' | 'QRIS' | 'Bank Transfer') => void;
   isOnline: boolean;
+  therapists?: Therapist[];
+  updateCartItemCapster?: (treatmentId: string, capsterId: string, capsterName: string) => void;
 }
 
 export default function CartPanel({
@@ -57,6 +59,8 @@ export default function CartPanel({
   paymentMethod,
   setPaymentMethod,
   isOnline,
+  therapists = [],
+  updateCartItemCapster,
 }: CartPanelProps) {
   
   // Get dynamic loyalty tier badge classes
@@ -111,24 +115,49 @@ export default function CartPanel({
       <div className="flex-1 overflow-y-auto p-4 sm:p-5 flex flex-col gap-3.5">
         {cart.length > 0 ? (
           cart.map((item) => (
-            <div key={item.treatment.id} className="flex justify-between items-start border-b border-white/10 pb-3">
-              <div className="flex-1 min-w-0 pr-2">
-                <h4 className="text-xs font-bold text-zinc-100 truncate leading-normal">{item.treatment.nama_layanan}</h4>
-                <p className="text-[11px] text-zinc-400 mt-1 font-semibold">
-                  {item.quantity} x Rp {item.treatment.harga_jual.toLocaleString('id-ID')}
-                </p>
+            <div key={item.treatment.id} className="border-b border-white/10 pb-3 space-y-2">
+              <div className="flex justify-between items-start">
+                <div className="flex-1 min-w-0 pr-2">
+                  <h4 className="text-xs font-bold text-zinc-100 truncate leading-normal">{item.treatment.nama_layanan}</h4>
+                  <p className="text-[11px] text-zinc-400 mt-1 font-semibold">
+                    {item.quantity} x Rp {item.treatment.harga_jual.toLocaleString('id-ID')}
+                  </p>
+                </div>
+                <div className="text-right flex flex-col items-end flex-shrink-0 ml-2">
+                  <span className="text-xs font-bold text-[#D4AF37] font-mono whitespace-nowrap">
+                    Rp {(item.treatment.harga_jual * item.quantity).toLocaleString('id-ID')}
+                  </span>
+                  <button
+                    onClick={() => removeFromCart(item.treatment.id)}
+                    className="text-red-400 mt-2 opacity-80 hover:opacity-100 transition-opacity p-2 hover:bg-red-500/15 rounded-xl cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
-              <div className="text-right flex flex-col items-end flex-shrink-0 ml-2">
-                <span className="text-xs font-bold text-[#D4AF37] font-mono whitespace-nowrap">
-                  Rp {(item.treatment.harga_jual * item.quantity).toLocaleString('id-ID')}
-                </span>
-                <button
-                  onClick={() => removeFromCart(item.treatment.id)}
-                  className="text-red-400 mt-2 opacity-80 hover:opacity-100 transition-opacity p-2 hover:bg-red-500/15 rounded-xl cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              {updateCartItemCapster && (
+                <div className="flex items-center gap-2">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex-shrink-0">
+                    Kapster:
+                  </label>
+                  <select
+                    value={item.capster_id || ''}
+                    onChange={(e) => {
+                      const selectedId = e.target.value;
+                      const found = therapists.find((t) => t.id === selectedId);
+                      updateCartItemCapster(item.treatment.id, selectedId, found?.nama || '');
+                    }}
+                    className="flex-1 min-h-[40px] bg-[#22252C] border border-white/10 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-zinc-100 focus:outline-none focus:border-[#D4AF37] cursor-pointer"
+                  >
+                    <option value="">Belum dipilih</option>
+                    {therapists.map((capster) => (
+                      <option key={capster.id} value={capster.id}>
+                        {capster.nama}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
           ))
         ) : (

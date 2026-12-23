@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { RefreshCw, Banknote, AlertCircle, Sparkles } from 'lucide-react';
-import { Treatment, CartItem, Customer, Discount, CashShift, OfflineTransaction } from '../types';
+import { Treatment, CartItem, Customer, Discount, CashShift, OfflineTransaction, Therapist } from '../types';
 import { safeAddToQueue, saveActiveShift, loadActiveShift, clearActiveShift, openSecureDB, updateQueuedTransactionCustomer } from '../utils/storageEngine';
 import { compressImage } from '../lib/imageCompressor';
 import { getFlag } from '../utils/featureFlags';
@@ -35,6 +35,7 @@ interface POSTerminalViewProps {
   isAuthReady: boolean;
   offlineQueue?: any[];
   isMobile?: boolean;
+  therapists?: Therapist[];
 }
 
 const MEANINGLESS_INPUTS = ['', '.', '-', 'test', 'xxx', 'asdf', '0', '00', 'n/a'];
@@ -58,7 +59,12 @@ export default function POSTerminalView({
   isAuthReady,
   offlineQueue = [],
   isMobile = false,
+  therapists = [],
 }: POSTerminalViewProps) {
+  const activeCapsters = useMemo(
+    () => (therapists || []).filter((t) => t.is_active !== false),
+    [therapists]
+  );
   const cleanCashierId = (currentUser?.id && currentUser.id !== 'undefined' && currentUser.id !== 'null' && currentUser.id.trim() !== '')
     ? currentUser.id
     : 'd0000000-0000-0000-0000-000000000001';
@@ -429,6 +435,20 @@ export default function POSTerminalView({
     });
   };
 
+  const updateCartItemCapster = (treatmentId: string, capsterId: string, capsterName: string) => {
+    setCart((prev) =>
+      prev.map((item) =>
+        item.treatment.id === treatmentId
+          ? {
+              ...item,
+              capster_id: capsterId || undefined,
+              capster_name: capsterName || undefined,
+            }
+          : item
+      )
+    );
+  };
+
   // Totals calculations
   const subtotal = useMemo(
     () => cart.reduce((sum, item) => sum + item.treatment.harga_jual * item.quantity, 0),
@@ -493,6 +513,8 @@ export default function POSTerminalView({
       nama_layanan: item.treatment.nama_layanan,
       harga_jual: item.treatment.harga_jual,
       quantity: item.quantity,
+      capster_id: item.capster_id || undefined,
+      capster_name: item.capster_name || undefined,
     }));
 
     const finalCustomerId = CHECKOUT_V2_ENABLED ? null : selectedCustomerId;
@@ -521,7 +543,9 @@ export default function POSTerminalView({
       items: cartItems.map(item => ({
         service_id: item.service_id,
         price_at_sale: item.harga_jual,
-        quantity: item.quantity
+        quantity: item.quantity,
+        capster_id: item.capster_id,
+        capster_name: item.capster_name,
       }))
     };
 
@@ -559,7 +583,8 @@ export default function POSTerminalView({
           transaction_id: tx.id,
           service_id: item.service_id,
           price_at_sale: item.price_at_sale,
-          quantity: item.quantity
+          quantity: item.quantity,
+          capster_id: item.capster_id || null,
         }));
 
         const { error: itemsErr } = await supabase.from('transaction_items').insert(itemsToInsert);
@@ -941,6 +966,8 @@ export default function POSTerminalView({
             paymentMethod={paymentMethod}
             setPaymentMethod={setPaymentMethod}
             isOnline={isOnline}
+            therapists={activeCapsters}
+            updateCartItemCapster={updateCartItemCapster}
           />
         </div>
       ) : (
@@ -990,6 +1017,8 @@ export default function POSTerminalView({
                   paymentMethod={paymentMethod}
                   setPaymentMethod={setPaymentMethod}
                   isOnline={isOnline}
+                  therapists={activeCapsters}
+                  updateCartItemCapster={updateCartItemCapster}
                 />
               </div>
             </div>

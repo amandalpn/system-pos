@@ -731,6 +731,13 @@ export async function safeAddToQueue(mutationData, isMigration = false) {
       total_amount: Number(mutationData.payload?.total_amount) || 0,
       customer_id: mutationData.payload?.customer_id || null,
       service_ids: mutationData.payload?.cart?.map(item => item.service_id) || [],
+      cart_items: mutationData.payload?.cart?.map(item => ({
+        service_id: item.service_id,
+        price_at_sale: Number(item.harga_jual) || 0,
+        quantity: Number(item.quantity) || 1,
+        capster_id: item.capster_id || null,
+        capster_name: item.capster_name || null
+      })) || [],
       payment_method: mutationData.payload?.payment_method || null,
       shift_id: mutationData.payload?.shift_id || null
     } : mutationData.type === 'CREATE_CASH_SHIFT' ? {
@@ -1155,15 +1162,28 @@ export async function detectClientCorruption() {
 }
 
 export async function detectClockDrift() {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return { drift: null, status: 'UNKNOWN' };
+  }
+
   const credentials = await getSessionCredentials();
-  if (!credentials) return { drift: null, status: 'UNKNOWN' };
-  const { supabaseUrl, supabaseAnonKey } = credentials;
-  if (!supabaseUrl) return { drift: null, status: 'UNKNOWN' };
+  const envUrl = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_SUPABASE_URL : '';
+  const envAnonKey = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_SUPABASE_ANON_KEY : '';
+  const supabaseUrl = credentials?.supabaseUrl || envUrl;
+  const supabaseAnonKey = credentials?.supabaseAnonKey || envAnonKey;
+  const authToken = credentials?.token || supabaseAnonKey;
+
+  if (!supabaseUrl || !supabaseAnonKey) return { drift: null, status: 'UNKNOWN' };
   const clientTime = Date.now();
   try {
-    const response = await fetch(`${supabaseUrl}/rest/v1/`, {
-      headers: { 'apikey': supabaseAnonKey }
+    const response = await fetch(`${supabaseUrl}/rest/v1/services?select=id&limit=1`, {
+      method: 'HEAD',
+      headers: {
+        apikey: supabaseAnonKey,
+        Authorization: `Bearer ${authToken}`
+      }
     });
+    if (!response.ok) return { drift: null, status: 'UNKNOWN' };
     const serverTimeStr = response.headers.get('date');
     if (!serverTimeStr) return { drift: null, status: 'UNKNOWN' };
 

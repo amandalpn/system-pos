@@ -25,6 +25,7 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { safeAddToQueue, clearActiveShift } from '../utils/storageEngine';
+import { DEFAULT_CAPSTER_COMMISSION_RATE } from '../utils/dashboardSelectors';
 
 interface DashboardViewProps {
   userRole: 'Owner/Manager' | 'Kasir/Front Desk' | 'Terapis';
@@ -77,6 +78,13 @@ interface DashboardViewProps {
     offlineDeltaSeries: Array<{ date: string; total: number }>;
     conflictResolutionLog: Array<{ type: string; message: string; timestamp: string }>;
   };
+  capsterCommissions?: Array<{
+    capsterId: string;
+    capsterName: string;
+    serviceCount: number;
+    grossRevenue: number;
+    estimatedCommission: number;
+  }>;
 }
 
 function getISOWeekString(dateStr: string): string {
@@ -137,7 +145,8 @@ export default function DashboardView({
     serverRevenueSeries: [],
     offlineDeltaSeries: [],
     conflictResolutionLog: []
-  }
+  },
+  capsterCommissions = []
 }: DashboardViewProps) {
   const {
     finalRevenueSeries = [],
@@ -986,6 +995,53 @@ export default function DashboardView({
         </div>
 
       </div>
+
+      {/* ────────────────── REKAP KOMISI KAPSTER (OWNER ONLY) ────────────────── */}
+      {userRole === 'Owner/Manager' && (
+        <section className="bg-[#181A1F] rounded-2xl p-6 border border-white/10 shadow-md space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
+            <h3 className="text-sm font-semibold text-zinc-100 uppercase tracking-wider flex items-center gap-1.5">
+              <UserCheck className="w-4 h-4 text-[#D4AF37]" />
+              Rekap Komisi Kapster
+            </h3>
+            <span className="status-info border text-[10px] font-bold px-2.5 py-0.5 rounded-full font-mono uppercase tracking-wide self-start sm:self-auto">
+              Estimasi Komisi {Math.round(DEFAULT_CAPSTER_COMMISSION_RATE * 100)}%
+            </span>
+          </div>
+
+          {capsterCommissions.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {capsterCommissions.map((item) => (
+                <div
+                  key={item.capsterId}
+                  className="bg-[#14161A] border border-white/10 rounded-xl p-4 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-zinc-100 truncate">{item.capsterName}</p>
+                    <p className="text-[11px] text-zinc-400 font-medium mt-0.5">
+                      {item.serviceCount} Layanan · Omzet Rp {item.grossRevenue.toLocaleString('id-ID')}
+                    </p>
+                  </div>
+                  <div className="text-right flex-shrink-0">
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-400 block">
+                      Est. Komisi
+                    </span>
+                    <span className="text-sm font-extrabold text-[#D4AF37] font-mono">
+                      Rp {item.estimatedCommission.toLocaleString('id-ID')}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="bg-[#14161A] border border-dashed border-white/10 rounded-xl p-5 text-center">
+              <p className="text-xs font-medium text-zinc-400">
+                Belum ada transaksi selesai yang tertaut ke Kapster hari ini. Pilih Kapster di keranjang POS saat checkout untuk melihat rekap komisi.
+              </p>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* ────────────────── SRE TELEMETRY COLLAPSIBLE PANEL ────────────────── */}
       {userRole === 'Owner/Manager' && systemDiagnostics !== null && (
