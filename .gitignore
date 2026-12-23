@@ -24,3 +24,5 @@ fix_supabase.sh
 reset_database.sql
 sync-db.cjs
 New folder/
+
+docs/analysis/
