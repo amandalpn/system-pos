@@ -5,41 +5,250 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   
   /* ═══════════════════════════════════════════════
-     HOT PINK VIBRANT PALETTE — Referensi Kasir v2
+     CHARCOAL PINE + WARM SAND — Noir Cut Barbershop
      ═══════════════════════════════════════════════ */
   
   /* Core Brand */
-  --color-background: #FAFAFA;
-  --color-surface: #FFFFFF;
-  --color-primary: #C0365A;          /* deep rose — text/icon primary */
-  --color-secondary: #F7477B;        /* hot pink vivid — CTA, active state */
-  --color-accent: #F9A8BF;           /* soft pink — subtle highlights */
+  --color-background: #161B1A;
+  --color-surface: #1F2725;
+  --color-primary: #D8BFA0;          /* Warm Sand — CTA, active highlight */
+  --color-secondary: #CBB08E;
+  --color-accent: #A8B2AF;
   
   /* Semantic */
-  --color-success: #16A34A;
-  --color-warning: #D97706;
-  --color-danger: #DC2626;
-  --color-info: #0EA5E9;
+  --color-success: #10B981;
+  --color-warning: #F59E0B;
+  --color-danger: #EF4444;
+  --color-info: #3B82F6;
   
   /* Surface system */
-  --color-border: #FFE4EC;
-  --color-on-background: #1A0A10;
-  --color-surface-dim: #FFF0F5;
-  --color-surface-hover: #FFF7FA;
-  --color-error: #DC2626;
-  --color-tertiary: #F9A8BF;
+  --color-border: #2F3A37;
+  --color-on-background: #F2F0EB;
+  --color-surface-dim: #1F2725;
+  --color-surface-hover: #2A3431;
+  --color-error: #EF4444;
+  --color-tertiary: #D8BFA0;
 
   /* Sidebar specific */
-  --color-sidebar-bg: #FFFFFF;
-  --color-sidebar-active-bg: #FFF0F5;
-  --color-sidebar-active-text: #C0365A;
-  --color-sidebar-inactive-text: #6B7280;
+  --color-sidebar-bg: #1F2725;
+  --color-sidebar-active-bg: rgba(216, 191, 160, 0.14);
+  --color-sidebar-active-text: #D8BFA0;
+  --color-sidebar-inactive-text: #A8B2AF;
   
-  /* Shadows — pink-tinted */
-  --shadow-premium-sm: 0 2px 8px rgba(247, 71, 123, 0.06);
-  --shadow-premium-md: 0 8px 24px rgba(247, 71, 123, 0.10), 0 2px 6px rgba(247, 71, 123, 0.06);
-  --shadow-premium-lg: 0 16px 48px rgba(247, 71, 123, 0.14), 0 4px 12px rgba(247, 71, 123, 0.08);
-  --shadow-premium-pink: 0 4px 20px rgba(247, 71, 123, 0.30);
+  /* Shadows */
+  --shadow-premium-sm: 0 2px 10px rgba(0, 0, 0, 0.25);
+  --shadow-premium-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-premium-lg: 0 16px 40px rgba(0, 0, 0, 0.48);
+  --shadow-premium-pink: 0 4px 18px rgba(216, 191, 160, 0.20);
+}
+
+:root,
+html.dark {
+  --nc-bg: #161B1A;
+  --nc-surface: #1F2725;
+  --nc-elevated: #2A3431;
+  --nc-border: #2F3A37;
+  --nc-text: #F2F0EB;
+  --nc-text-muted: #A8B2AF;
+  --nc-accent: #D8BFA0;
+  --nc-accent-hover: #E3CEB3;
+  --nc-accent-text: #161B1A;
+  --nc-accent-soft: rgba(216, 191, 160, 0.14);
+  --nc-accent-border: rgba(216, 191, 160, 0.30);
+  --nc-donut-empty: #2A3431;
+  --nc-chart-grid: #2F3A37;
+  --nc-chart-label: #A8B2AF;
+
+  /* Status tokens — Dark Mode */
+  --nc-success-text: #6EE7B7;
+  --nc-success-bg: rgba(16, 185, 129, 0.14);
+  --nc-success-border: rgba(110, 231, 183, 0.25);
+
+  --nc-warning-text: #FCD34D;
+  --nc-warning-bg: rgba(245, 158, 11, 0.14);
+  --nc-warning-border: rgba(252, 211, 77, 0.25);
+
+  --nc-error-text: #FCA5A5;
+  --nc-error-bg: rgba(239, 68, 68, 0.14);
+  --nc-error-border: rgba(252, 165, 165, 0.25);
+
+  --nc-info-text: #93C5FD;
+  --nc-info-bg: rgba(59, 130, 246, 0.14);
+  --nc-info-border: rgba(147, 197, 253, 0.25);
+}
+
+html.light {
+  --nc-bg: #F4F2EE;
+  --nc-surface: #FFFFFF;
+  --nc-elevated: #EAE6DF;
+  --nc-border: #D8D2C8;
+  --nc-text: #161B1A;
+  --nc-text-muted: #525B58;
+  --nc-accent: #1F2E2A;
+  --nc-accent-hover: #2B3F3A;
+  --nc-accent-text: #FFFFFF;
+  --nc-accent-soft: rgba(31, 46, 42, 0.10);
+  --nc-accent-border: rgba(31, 46, 42, 0.25);
+  --nc-donut-empty: #E5E1D9;
+  --nc-chart-grid: #D8D2C8;
+  --nc-chart-label: #525B58;
+
+  /* Status tokens — Light Mode */
+  --nc-success-text: #047857;
+  --nc-success-bg: #ECFDF5;
+  --nc-success-border: #A7F3D0;
+
+  --nc-warning-text: #B45309;
+  --nc-warning-bg: #FFFBEB;
+  --nc-warning-border: #FDE68A;
+
+  --nc-error-text: #B91C1C;
+  --nc-error-bg: #FEF2F2;
+  --nc-error-border: #FECACA;
+
+  --nc-info-text: #1D4ED8;
+  --nc-info-bg: #EFF6FF;
+  --nc-info-border: #BFDBFE;
+}
+
+/* Lightweight theme-aware surface, border, text & accent mappings */
+html.dark .bg-\[\#0F1012\],
+html.light .bg-\[\#0F1012\] {
+  background-color: var(--nc-bg) !important;
+}
+
+html.dark .bg-\[\#181A1F\],
+html.dark .bg-\[\#14161A\],
+html.light .bg-\[\#181A1F\],
+html.light .bg-\[\#14161A\] {
+  background-color: var(--nc-surface) !important;
+}
+
+html.dark .bg-\[\#22252C\],
+html.dark .bg-\[\#2C303A\],
+html.light .bg-\[\#22252C\],
+html.light .bg-\[\#2C303A\] {
+  background-color: var(--nc-elevated) !important;
+}
+
+html.dark .border-white\/10,
+html.dark .border-white\/15,
+html.dark .border-white\/5,
+html.light .border-white\/10,
+html.light .border-white\/15,
+html.light .border-white\/5 {
+  border-color: var(--nc-border) !important;
+}
+
+html.dark .text-zinc-100,
+html.dark .text-zinc-200,
+html.light .text-zinc-100,
+html.light .text-zinc-200 {
+  color: var(--nc-text) !important;
+}
+
+html.dark .text-zinc-300,
+html.dark .text-zinc-400,
+html.light .text-zinc-300,
+html.light .text-zinc-400 {
+  color: var(--nc-text-muted) !important;
+}
+
+html.dark .bg-zinc-800\/80,
+html.dark .bg-zinc-800\/70,
+html.dark .bg-zinc-800,
+html.light .bg-zinc-800\/80,
+html.light .bg-zinc-800\/70,
+html.light .bg-zinc-800 {
+  background-color: var(--nc-elevated) !important;
+}
+
+html.light .hover\:bg-white\/5:hover,
+html.light .hover\:bg-white\/10:hover {
+  background-color: rgba(31, 46, 42, 0.06) !important;
+}
+
+/* Theme-aware table / list row hover */
+.nc-row-hover:hover,
+html.dark .hover\:bg-\[\#14161A\]:hover,
+html.dark .hover\:bg-\[\#22252C\]:hover,
+html.light .hover\:bg-\[\#14161A\]:hover,
+html.light .hover\:bg-\[\#22252C\]:hover {
+  background-color: var(--nc-elevated) !important;
+  color: var(--nc-text) !important;
+}
+
+/* Primary accent + guaranteed contrasting text on top */
+html.dark .bg-\[\#D4AF37\],
+html.light .bg-\[\#D4AF37\] {
+  background-color: var(--nc-accent) !important;
+}
+
+html.dark .hover\:bg-\[\#E5C158\]:hover,
+html.light .hover\:bg-\[\#E5C158\]:hover {
+  background-color: var(--nc-accent-hover) !important;
+}
+
+html.dark .bg-\[\#D4AF37\] .text-\[\#0F1012\],
+html.dark .bg-\[\#D4AF37\].text-\[\#0F1012\],
+html.dark .text-\[\#0F1012\],
+html.light .bg-\[\#D4AF37\] .text-\[\#0F1012\],
+html.light .bg-\[\#D4AF37\].text-\[\#0F1012\],
+html.light .text-\[\#0F1012\] {
+  color: var(--nc-accent-text) !important;
+}
+
+html.dark .text-\[\#D4AF37\],
+html.light .text-\[\#D4AF37\] {
+  color: var(--nc-accent) !important;
+}
+
+html.dark .bg-\[\#D4AF37\]\/15,
+html.dark .bg-\[\#D4AF37\]\/10,
+html.light .bg-\[\#D4AF37\]\/15,
+html.light .bg-\[\#D4AF37\]\/10 {
+  background-color: var(--nc-accent-soft) !important;
+}
+
+html.dark .border-\[\#D4AF37\]\/30,
+html.dark .border-\[\#D4AF37\]\/40,
+html.dark .border-\[\#D4AF37\]\/25,
+html.light .border-\[\#D4AF37\]\/30,
+html.light .border-\[\#D4AF37\]\/40,
+html.light .border-\[\#D4AF37\]\/25 {
+  border-color: var(--nc-accent-border) !important;
+}
+
+/* Standardized Semantic Status Badges */
+.status-success {
+  color: var(--nc-success-text) !important;
+  background-color: var(--nc-success-bg) !important;
+  border-color: var(--nc-success-border) !important;
+}
+
+.status-warning {
+  color: var(--nc-warning-text) !important;
+  background-color: var(--nc-warning-bg) !important;
+  border-color: var(--nc-warning-border) !important;
+}
+
+.status-error {
+  color: var(--nc-error-text) !important;
+  background-color: var(--nc-error-bg) !important;
+  border-color: var(--nc-error-border) !important;
+}
+
+.status-info {
+  color: var(--nc-info-text) !important;
+  background-color: var(--nc-info-bg) !important;
+  border-color: var(--nc-info-border) !important;
+}
+
+/* Ensure placeholders & inputs remain legible in both modes */
+input::placeholder,
+textarea::placeholder {
+  color: var(--nc-text-muted);
+  opacity: 0.72;
 }
 
 /* Custom Scrollbar */
@@ -51,28 +260,28 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #F9A8BF;
+  background: #3F3F46;
   border-radius: 10px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #F7477B;
+  background: #D4AF37;
 }
 
 .shadow-plum {
-  box-shadow: 0 4px 12px rgba(247, 71, 123, 0.10);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
 .shadow-wellness {
-  box-shadow: 0 4px 12px rgba(247, 71, 123, 0.10);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
 /* =========================================================================
-   BUTTON UTILITIES — Hot Pink Design System v2
+   BUTTON UTILITIES — Luxury Dark Design System
    ========================================================================= */
 
 .btn-primary {
-  background-color: #F7477B;
-  color: #FFFFFF;
+  background-color: #D4AF37;
+  color: #0F1012;
   font-weight: 700;
   border-radius: 9999px;
   padding: 0.625rem 1.5rem;
@@ -80,7 +289,7 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   transition: all 0.2s ease;
-  box-shadow: 0 4px 14px rgba(247, 71, 123, 0.30);
+  box-shadow: 0 4px 16px rgba(212, 175, 55, 0.25);
   cursor: pointer;
   border: none;
   display: inline-flex;
@@ -89,31 +298,31 @@
 }
 
 .btn-primary:hover {
-  background-color: #C0365A;
-  box-shadow: 0 6px 20px rgba(247, 71, 123, 0.40);
+  background-color: #E5C158;
+  box-shadow: 0 6px 22px rgba(212, 175, 55, 0.35);
   transform: translateY(-1px);
 }
 
 .btn-primary:active {
   transform: translateY(0);
-  box-shadow: 0 2px 8px rgba(247, 71, 123, 0.25);
+  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.2);
 }
 
 .btn-primary:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
   transform: none;
   box-shadow: none;
 }
 
 .btn-secondary {
-  background-color: #FFF0F5;
-  color: #C0365A;
+  background-color: #22252C;
+  color: #F4F4F5;
   font-weight: 600;
   border-radius: 9999px;
   padding: 0.5rem 1.25rem;
   font-size: 0.75rem;
-  border: 1px solid #FFE4EC;
+  border: 1px solid rgba(255, 255, 255, 0.10);
   transition: all 0.2s ease;
   cursor: pointer;
   display: inline-flex;
@@ -122,8 +331,8 @@
 }
 
 .btn-secondary:hover {
-  background-color: #FFE4EC;
-  border-color: #F9A8BF;
+  background-color: #2C303A;
+  border-color: rgba(212, 175, 55, 0.35);
 }
 
 /* =========================================================================
@@ -131,23 +340,23 @@
    ========================================================================= */
 
 .card-premium {
-  background: #FFFFFF;
+  background: #181A1F;
   border-radius: 1rem;
-  border: 1px solid #FFE4EC;
-  box-shadow: 0 2px 8px rgba(247, 71, 123, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.40);
   transition: box-shadow 0.2s ease, transform 0.2s ease;
 }
 
 .card-premium:hover {
-  box-shadow: 0 8px 24px rgba(247, 71, 123, 0.10);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
   transform: translateY(-1px);
 }
 
 /* Input focus ring */
 .input-focus:focus {
   outline: none;
-  border-color: #F7477B;
-  box-shadow: 0 0 0 3px rgba(247, 71, 123, 0.12);
+  border-color: #D4AF37;
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.18);
 }
 
 /* =========================================================================

@@ -210,22 +210,22 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
   return (
     <div className="space-y-6 font-sans" id="customer-db-view">
       {/* Utility Toolbar */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white rounded-2xl p-5 shadow-premium-sm border border-[#F5E1E4]">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-[#181A1F] rounded-2xl p-5 shadow-premium-sm border border-white/10">
         <div>
-          <h2 className="text-lg font-bold text-[#6B3A44] tracking-tight">Customer Database &amp; Loyalty</h2>
-          <p className="text-[11px] text-zinc-500 font-medium mt-0.5">Manage client relationships, track visits, and monitor membership rewards.</p>
+          <h2 className="text-lg font-bold text-zinc-100 tracking-tight">Customer Database &amp; Loyalty</h2>
+          <p className="text-[11px] text-zinc-300 font-medium mt-0.5">Manage client relationships, track visits, and monitor membership rewards.</p>
         </div>
         <div className="flex gap-3 w-full sm:w-auto justify-end">
           {canEditCustomer ? (
             <button 
               onClick={openNewCustomerDrawer}
-              className="bg-[#D98897] text-white hover:bg-[#6B3A44] hover:shadow-premium-md transition-all font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-premium-sm text-xs cursor-pointer"
+              className="bg-[#D4AF37] text-[#0F1012] hover:bg-[#E5C158] hover:shadow-premium-md transition-all font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-premium-sm text-xs cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Register New Client
             </button>
           ) : (
-            <div className="bg-zinc-100 text-zinc-400 border border-zinc-200 px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 select-none opacity-60">
+            <div className="bg-[#22252C] text-zinc-400 border border-white/10 px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 select-none opacity-60">
               <Plus className="w-4 h-4 line-through" />
               Registration Restricted (Terapis Mode)
             </div>
@@ -236,48 +236,48 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
       {/* Analytics widgets row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {/* Total Customers */}
-        <div className="bg-white p-5 rounded-2xl border border-[#F5E1E4] shadow-premium-sm flex items-center gap-4">
-          <div className="w-10 h-10 rounded-xl bg-[#FFF0F2] flex items-center justify-center text-[#D98897]">
+        <div className="bg-[#181A1F] p-5 rounded-2xl border border-white/10 shadow-premium-sm flex items-center gap-4">
+          <div className="w-10 h-10 rounded-xl bg-[#22252C] flex items-center justify-center text-[#D4AF37]">
             <User className="w-5 h-5" />
           </div>
           <div>
             <span className="text-[10px] font-bold text-zinc-400 block uppercase tracking-wider">Total Clients</span>
-            <span className="text-lg font-bold text-[#6B3A44] block font-mono">{stats.total}</span>
+            <span className="text-lg font-bold text-zinc-100 block font-mono">{stats.total}</span>
           </div>
         </div>
 
         {/* VIP Tier Members */}
-        <div className="bg-white p-5 rounded-2xl border border-[#F5E1E4] shadow-premium-sm flex items-center gap-4">
+        <div className="bg-[#181A1F] p-5 rounded-2xl border border-white/10 shadow-premium-sm flex items-center gap-4">
           <div className="w-10 h-10 rounded-xl bg-[#F6F0FA] flex items-center justify-center text-[#9C75B5]">
             <Award className="w-5 h-5" />
           </div>
           <div>
             <span className="text-[10px] font-bold text-zinc-400 block uppercase tracking-wider">VIP Members</span>
-            <span className="text-sm font-bold text-[#6B3A44] block">
+            <span className="text-sm font-bold text-zinc-100 block">
               {stats.platinum} Platinum • {stats.gold} Gold
             </span>
           </div>
         </div>
 
         {/* Average visits */}
-        <div className="bg-white p-5 rounded-2xl border border-[#F5E1E4] shadow-premium-sm flex items-center gap-4">
+        <div className="bg-[#181A1F] p-5 rounded-2xl border border-white/10 shadow-premium-sm flex items-center gap-4">
           <div className="w-10 h-10 rounded-xl bg-[#EDF6F2] flex items-center justify-center text-[#4F8A6B]">
             <TrendingUp className="w-5 h-5" />
           </div>
           <div>
             <span className="text-[10px] font-bold text-zinc-400 block uppercase tracking-wider">Avg Visits</span>
-            <span className="text-lg font-bold text-[#6B3A44] block font-mono">{stats.avgVisits}</span>
+            <span className="text-lg font-bold text-zinc-100 block font-mono">{stats.avgVisits}</span>
           </div>
         </div>
 
         {/* Total Revenue Tracked */}
-        <div className="bg-white p-5 rounded-2xl border border-[#F5E1E4] shadow-premium-sm flex items-center gap-4">
+        <div className="bg-[#181A1F] p-5 rounded-2xl border border-white/10 shadow-premium-sm flex items-center gap-4">
           <div className="w-10 h-10 rounded-xl bg-[#FAF7F2] flex items-center justify-center text-[#C5A880]">
             <Coins className="w-5 h-5" />
           </div>
           <div>
             <span className="text-[10px] font-bold text-zinc-400 block uppercase tracking-wider">Cumulative Spend</span>
-            <span className="text-xs font-bold text-[#6B3A44] block font-mono truncate max-w-[130px]">
+            <span className="text-xs font-bold text-zinc-100 block font-mono truncate max-w-[130px]">
               Rp {stats.totalOmset.toLocaleString('id-ID')}
             </span>
           </div>
@@ -285,9 +285,9 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
       </div>
 
       {/* Main Table Card */}
-      <div className="bg-white border border-[#F5E1E4] rounded-2xl shadow-premium-md overflow-hidden">
+      <div className="bg-[#181A1F] border border-white/10 rounded-2xl shadow-premium-md overflow-hidden">
         {/* Table Head — Search & Tier Filter */}
-        <div className="p-4 border-b border-[#F5E1E4] bg-[#FAF3F4]/20 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="p-4 border-b border-white/10 bg-[#14161A] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3 flex-1">
             {/* Tier filter */}
             <div className="relative flex-shrink-0">
@@ -297,7 +297,7 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
               <select 
                 value={selectedTier}
                 onChange={(e) => setSelectedTier(e.target.value)}
-                className="pl-8 pr-8 py-2 bg-white border border-[#F5E1E4] rounded-xl text-xs focus:outline-none focus:border-[#D98897] appearance-none cursor-pointer text-[#6B3A44] font-bold min-w-[130px]"
+                className="pl-8 pr-8 py-2 bg-[#181A1F] border border-white/10 rounded-xl text-xs focus:outline-none focus:border-[#D4AF37] appearance-none cursor-pointer text-zinc-100 font-bold min-w-[130px]"
               >
                 <option>All Tiers</option>
                 <option>Platinum</option>
@@ -307,7 +307,7 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
             </div>
             {/* Search */}
             <div className="relative flex-1 max-w-sm min-w-[200px]">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#D98897]">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#D4AF37]">
                 <Search className="w-3.5 h-3.5" />
               </span>
               <input 
@@ -315,11 +315,11 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
                 placeholder="Cari pelanggan berdasarkan nama, telepon..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-white border border-[#F5E1E4] rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-[#6B3A44] focus:outline-none focus:border-[#D98897] placeholder:text-zinc-300"
+                className="w-full bg-[#181A1F] border border-white/10 rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-zinc-100 focus:outline-none focus:border-[#D4AF37] placeholder:text-zinc-300"
               />
             </div>
           </div>
-          <span className="text-[10px] font-bold text-[#6B3A44] font-mono bg-[#FFF0F2] px-3 py-1.5 rounded-xl border border-[#F5E1E4]/50 flex-shrink-0">
+          <span className="text-[10px] font-bold text-zinc-100 font-mono bg-[#22252C] px-3 py-1.5 rounded-xl border border-white/10 flex-shrink-0">
             Total: {filteredCustomers.length} Record Terdaftar
           </span>
         </div>
@@ -328,7 +328,7 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#FAF3F4]/10 border-b border-[#F5E1E4] text-zinc-400">
+              <tr className="bg-[#14161A] border-b border-white/10 text-zinc-400">
                 <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Nama Pelanggan</th>
                 <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Nomor Telepon</th>
                 <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Total Kunjungan</th>
@@ -339,26 +339,26 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
             <tbody className="divide-y divide-[#F5E1E4]/30">
               {filteredCustomers.length > 0 ? (
                 filteredCustomers.map((customer) => (
-                  <tr key={customer.id} className="hover:bg-[#FAF3F4]/10 transition-colors group">
+                  <tr key={customer.id} className="nc-row-hover transition-colors group">
                     <td className="py-4 px-6">
                       <div className="flex items-center gap-3">
                         <div className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shadow-premium-sm ${
                           customer.tier === 'Platinum' ? 'bg-[#261C1D] text-white border border-black/10' :
-                          customer.tier === 'Gold' ? 'bg-[#FFF0F2] text-[#D98897] border border-[#F2C6CE]/50' : 
-                          'bg-zinc-100 text-zinc-700 border border-zinc-200/50'
+                          customer.tier === 'Gold' ? 'bg-[#22252C] text-[#D4AF37] border border-white/10' : 
+                          'bg-[#22252C] text-zinc-200 border border-white/10'
                         }`}>
                           {customer.name.charAt(0)}
                         </div>
                         <div>
-                          <p className="text-xs font-bold text-[#6B3A44]">{customer.name}</p>
+                          <p className="text-xs font-bold text-zinc-100">{customer.name}</p>
                           <p className="text-[10px] text-zinc-400 font-semibold mt-0.5">Bergabung {customer.joinDate}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="py-4 px-6 text-xs font-semibold text-zinc-500 font-mono">
+                    <td className="py-4 px-6 text-xs font-semibold text-zinc-300 font-mono">
                       {customer.phone}
                     </td>
-                    <td className="py-4 px-6 text-xs font-bold text-[#6B3A44] font-mono">
+                    <td className="py-4 px-6 text-xs font-bold text-zinc-100 font-mono">
                       {customer.totalVisits} Kunjungan
                     </td>
                     <td className="py-4 px-6">
@@ -376,7 +376,7 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
                               e.stopPropagation();
                               setActiveMenuCustomerId(activeMenuCustomerId === customer.id ? null : customer.id);
                             }}
-                            className="text-[#D98897] hover:text-[#6B3A44] transition-colors p-1.5 rounded-full hover:bg-[#FAF3F4] cursor-pointer"
+                            className="text-[#D4AF37] hover:text-zinc-100 transition-colors p-1.5 rounded-full hover:bg-[#14161A] cursor-pointer"
                           >
                             <MoreVertical className="w-4 h-4" />
                           </button>
@@ -387,14 +387,14 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
                                 className="fixed inset-0 z-10 cursor-default" 
                                 onClick={() => setActiveMenuCustomerId(null)}
                               />
-                              <div className="absolute right-6 mt-1 w-36 bg-white border border-[#F5E1E4] rounded-xl shadow-premium-lg py-1 z-20 text-left overflow-hidden">
+                              <div className="absolute right-6 mt-1 w-36 bg-[#181A1F] border border-white/10 rounded-xl shadow-premium-lg py-1 z-20 text-left overflow-hidden">
                                 <button
                                   type="button"
                                   onClick={() => {
                                     openEditCustomerDrawer(customer);
                                     setActiveMenuCustomerId(null);
                                   }}
-                                  className="w-full px-4 py-2 text-xs font-bold text-[#6B3A44] hover:bg-[#FAF3F4]/30 hover:text-[#D98897] transition-colors flex items-center gap-2 cursor-pointer border-none text-left"
+                                  className="w-full px-4 py-2 text-xs font-bold text-zinc-100 hover:bg-[#22252C]/60 hover:text-[#D4AF37] transition-colors flex items-center gap-2 cursor-pointer border-none text-left"
                                 >
                                   Edit Pelanggan
                                 </button>
@@ -407,7 +407,7 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
                                         onDeleteCustomer(customer.id);
                                       }
                                     }}
-                                    className="w-full px-4 py-2 text-xs font-bold text-[#C85C5C] hover:bg-red-50 hover:text-red-700 transition-colors flex items-center gap-2 cursor-pointer border-none text-left border-t border-[#F5E1E4]/50"
+                                    className="w-full px-4 py-2 text-xs font-bold text-[#C85C5C] hover:bg-red-50 hover:text-red-700 transition-colors flex items-center gap-2 cursor-pointer border-none text-left border-t border-white/10"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                     Hapus Pelanggan
@@ -435,13 +435,13 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
         </div>
 
         {/* Pagination bar */}
-        <div className="px-6 py-3.5 bg-[#FAF3F4]/10 border-t border-[#F5E1E4] flex justify-between items-center text-xs text-zinc-500 font-semibold">
+        <div className="px-6 py-3.5 bg-[#14161A] border-t border-white/10 flex justify-between items-center text-xs text-zinc-300 font-semibold">
           <p>Menampilkan 1-{filteredCustomers.length} dari {customers.length} pelanggan</p>
           <div className="flex gap-2">
-            <button className="p-1 rounded-lg text-zinc-300 hover:bg-[#FAF3F4] disabled:opacity-30 cursor-pointer" disabled>
+            <button className="p-1 rounded-lg text-zinc-300 hover:bg-[#14161A] disabled:opacity-30 cursor-pointer" disabled>
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <button className="p-1 rounded-lg text-zinc-500 hover:bg-[#FAF3F4] cursor-pointer">
+            <button className="p-1 rounded-lg text-zinc-300 hover:bg-[#14161A] cursor-pointer">
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
@@ -460,11 +460,11 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
           />
 
           {/* Drawer Panel */}
-          <div className="relative w-full md:max-w-[460px] h-full bg-white shadow-premium-lg flex flex-col border-l border-[#F5E1E4] z-10 rounded-t-3xl md:rounded-t-none md:rounded-l-3xl overflow-hidden">
+          <div className="relative w-full md:max-w-[460px] h-full bg-[#181A1F] shadow-premium-lg flex flex-col border-l border-white/10 z-10 rounded-t-3xl md:rounded-t-none md:rounded-l-3xl overflow-hidden">
             {/* Drawer Header */}
-            <div className="px-8 py-6 border-b border-[#F5E1E4] flex justify-between items-center bg-[#FAF3F4]/20">
-              <h3 className="text-base font-bold text-[#6B3A44] flex items-center gap-2">
-                <User className="w-5 h-5 text-[#D98897]" />
+            <div className="px-8 py-6 border-b border-white/10 flex justify-between items-center bg-[#14161A]">
+              <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+                <User className="w-5 h-5 text-[#D4AF37]" />
                 {editCustomerId ? 'Edit Data Pelanggan' : 'Tambah Pelanggan Baru'}
               </h3>
               <button 
@@ -472,7 +472,7 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
                   setIsDrawerOpen(false);
                   setEditCustomerId(null);
                 }}
-                className="text-zinc-400 hover:text-[#6B3A44] p-1.5 rounded-full hover:bg-[#FAF3F4] transition-colors"
+                className="text-zinc-400 hover:text-zinc-100 p-1.5 rounded-full hover:bg-[#14161A] transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -481,20 +481,20 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
             {/* Drawer Body / Form */}
             <form onSubmit={handleFormSubmit} className="flex-grow flex flex-col justify-between overflow-hidden">
               <div className="px-8 py-6 overflow-y-auto space-y-5 flex-1 text-xs">
-                <p className="text-xs font-semibold text-zinc-500">
+                <p className="text-xs font-semibold text-zinc-300">
                   Isi informasi lengkap pelanggan di bawah ini untuk didaftarkan ke dalam database manajemen.
                 </p>
 
                 {/* Field: Nama Pelanggan */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-[#6B3A44] uppercase tracking-wider">Nama Pelanggan *</label>
+                  <label className="block text-[10px] font-bold text-zinc-100 uppercase tracking-wider">Nama Pelanggan *</label>
                   <input 
                     type="text" 
                     name="name"
                     required
                     value={formData.name}
                     onChange={handleInputChange}
-                    className="w-full px-4 py-3 bg-[#FDF9FA] border border-[#F5E1E4] rounded-xl text-xs font-semibold text-[#6B3A44] focus:outline-none focus:ring-2 focus:ring-[#D98897]/20 focus:border-[#D98897] shadow-premium-sm transition-all"
+                    className="w-full px-4 py-3 bg-[#22252C] border border-white/10 rounded-xl text-xs font-semibold text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] shadow-premium-sm transition-all"
                   />
                   {duplicateNameCustomer && (
                     <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 border-l-2 border-l-amber-400 p-3.5 rounded-xl mt-1.5 font-semibold flex items-start gap-1 leading-snug">
@@ -506,11 +506,11 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
 
                 {/* Field: Nomor Telepon */}
                 <div className="space-y-1.5">
-                  <label className={`block text-[10px] font-bold uppercase tracking-wider ${phoneShowError || !!duplicateCustomer ? 'text-red-500' : 'text-[#6B3A44]'}`}>
+                  <label className={`block text-[10px] font-bold uppercase tracking-wider ${phoneShowError || !!duplicateCustomer ? 'text-red-500' : 'text-zinc-100'}`}>
                     Nomor Telepon *
                   </label>
                   <div className="relative">
-                    <span className={`absolute left-3.5 top-1/2 -translate-y-1/2 ${phoneShowError || !!duplicateCustomer ? 'text-red-500' : 'text-[#D98897]'}`}>
+                    <span className={`absolute left-3.5 top-1/2 -translate-y-1/2 ${phoneShowError || !!duplicateCustomer ? 'text-red-500' : 'text-[#D4AF37]'}`}>
                       <Phone className="w-3.5 h-3.5" />
                     </span>
                     <input 
@@ -523,7 +523,7 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
                       className={`w-full pl-9 pr-9 py-3 text-xs font-semibold rounded-xl focus:outline-none transition-all ${
                         phoneShowError || !!duplicateCustomer
                           ? 'bg-red-50/50 border-2 border-red-500 text-red-900 focus:ring-2 focus:ring-red-200' 
-                          : 'bg-[#FDF9FA] focus:bg-white border border-[#F5E1E4] text-[#6B3A44] focus:border-[#D98897]'
+                          : 'bg-[#22252C] focus:bg-[#181A1F] border border-white/10 text-zinc-100 focus:border-[#D4AF37]'
                       }`}
                     />
                     {(phoneShowError || !!duplicateCustomer) && (
@@ -550,25 +550,25 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
 
                 {/* Field: Email Optional */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-[#6B3A44] uppercase tracking-wider">Email (Opsional)</label>
+                  <label className="block text-[10px] font-bold text-zinc-100 uppercase tracking-wider">Email (Opsional)</label>
                   <input 
                     type="email" 
                     name="email"
                     placeholder="contoh@email.com"
                     value={formData.email}
                     onChange={handleInputChange}
-                    className="w-full px-4 py-3 bg-[#FDF9FA] border border-[#F5E1E4] rounded-xl text-xs font-semibold text-[#6B3A44] focus:outline-none focus:ring-2 focus:ring-[#D98897]/20 focus:border-[#D98897] shadow-premium-sm transition-all placeholder:text-zinc-300"
+                    className="w-full px-4 py-3 bg-[#22252C] border border-white/10 rounded-xl text-xs font-semibold text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] shadow-premium-sm transition-all placeholder:text-zinc-300"
                   />
                 </div>
 
                 {/* Field: Loyalty Tier Selection */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-[#6B3A44] uppercase tracking-wider">Loyalty Tier</label>
+                  <label className="block text-[10px] font-bold text-zinc-100 uppercase tracking-wider">Loyalty Tier</label>
                   <select 
                     name="tier"
                     value={formData.tier}
                     onChange={handleInputChange}
-                    className="w-full px-4 py-3 bg-[#FDF9FA] border border-[#F5E1E4] rounded-xl text-xs font-semibold text-[#6B3A44] focus:outline-none focus:ring-2 focus:ring-[#D98897]/20 focus:border-[#D98897] shadow-premium-sm transition-all"
+                    className="w-full px-4 py-3 bg-[#22252C] border border-white/10 rounded-xl text-xs font-semibold text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] shadow-premium-sm transition-all"
                   >
                     <option value="Silver">Silver</option>
                     <option value="Gold">Gold</option>
@@ -578,27 +578,27 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
 
                 {/* Field: Catatan Internal */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-[#6B3A44] uppercase tracking-wider">Catatan Internal</label>
+                  <label className="block text-[10px] font-bold text-zinc-100 uppercase tracking-wider">Catatan Internal</label>
                   <textarea 
                     name="notes"
                     rows={3}
                     value={formData.notes}
                     onChange={handleInputChange}
-                    className="w-full px-4 py-3 bg-[#FDF9FA] border border-[#F5E1E4] rounded-xl text-xs font-semibold text-[#6B3A44] focus:outline-none focus:ring-2 focus:ring-[#D98897]/20 focus:border-[#D98897] shadow-premium-sm transition-all resize-none placeholder:text-zinc-300"
+                    className="w-full px-4 py-3 bg-[#22252C] border border-white/10 rounded-xl text-xs font-semibold text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] shadow-premium-sm transition-all resize-none placeholder:text-zinc-300"
                     placeholder="Masukkan catatan riwayat atau preferensi pelanggan..."
                   />
                 </div>
               </div>
 
               {/* Drawer Footer */}
-              <div className="px-8 py-6 border-t border-[#F5E1E4] bg-[#FAF3F4]/20 flex justify-end gap-3.5">
+              <div className="px-8 py-6 border-t border-white/10 bg-[#14161A] flex justify-end gap-3.5">
                 <button 
                   type="button"
                   onClick={() => {
                     setIsDrawerOpen(false);
                     setEditCustomerId(null);
                   }}
-                  className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-zinc-500 border border-[#F5E1E4] hover:bg-zinc-100 transition-colors"
+                  className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-zinc-300 border border-white/10 hover:bg-[#22252C] transition-colors"
                 >
                   Batal
                 </button>
@@ -607,8 +607,8 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
                   disabled={hasValidationError}
                   className={`px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-white transition-all cursor-pointer ${
                     hasValidationError 
-                      ? 'bg-zinc-200 text-zinc-400 border border-[#F5E1E4] cursor-not-allowed opacity-50 shadow-none' 
-                      : 'bg-[#D98897] hover:bg-[#6B3A44] shadow-premium-sm hover:shadow-premium-md'
+                      ? 'bg-zinc-200 text-zinc-400 border border-white/10 cursor-not-allowed opacity-50 shadow-none' 
+                      : 'bg-[#D4AF37] hover:bg-[#E5C158] shadow-premium-sm hover:shadow-premium-md'
                   }`}
                 >
                   {editCustomerId ? 'Simpan Perubahan' : 'Simpan Data'}

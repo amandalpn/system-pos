@@ -1,5 +1,4 @@
 import { 
-  BarChart2, 
   ShoppingBag, 
   Users, 
   Bookmark, 
@@ -8,9 +7,10 @@ import {
   Plus, 
   User, 
   LogOut,
-  Sparkles,
+  Scissors,
   LayoutDashboard,
-  ChevronRight
+  ChevronRight,
+  X
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -22,6 +22,8 @@ interface SidebarProps {
     email: string;
     nama_lengkap: string;
   };
+  isDrawerOpen?: boolean;
+  onCloseDrawer?: () => void;
 }
 
 export default function Sidebar({ 
@@ -29,7 +31,9 @@ export default function Sidebar({
   onTabChange, 
   onLogout, 
   userRole = 'Kasir/Front Desk',
-  currentUser
+  currentUser,
+  isDrawerOpen = false,
+  onCloseDrawer
 }: SidebarProps) {
   // Navigation tabs - filtered based on RBAC rules!
   const navItems = [
@@ -47,34 +51,42 @@ export default function Sidebar({
     ? 'PEMILIK/MANAJER'
     : userRole === 'Kasir/Front Desk'
     ? 'KASIR/RESEPSIONIS'
-    : 'TERAPIS';
+    : 'KAPSTER';
 
   const roleColor = userRole === 'Owner/Manager'
-    ? 'bg-[#FFF0F5] text-[#C0365A] border border-[#FFE4EC]'
+    ? 'bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/30'
     : userRole === 'Kasir/Front Desk'
-    ? 'bg-[#FFF7FA] text-[#F7477B] border border-[#FFE4EC]'
-    : 'bg-gray-50 text-gray-500 border border-gray-200';
+    ? 'bg-amber-400/15 text-amber-300 border border-amber-400/30'
+    : 'bg-zinc-800 text-zinc-300 border border-white/10';
 
-  return (
-    <aside className="hidden md:flex flex-col bg-white border-r border-[#FFE4EC] shadow-premium-sm h-screen w-[260px] fixed left-0 top-0 z-40 font-sans">
+  const sidebarContent = (
+    <aside className="flex flex-col bg-[#14161A] border-r border-white/10 shadow-[4px_0_24px_rgba(0,0,0,0.45)] h-screen w-[260px] font-sans">
       
       {/* ── HEADER ── */}
-      <div className="px-5 pt-6 pb-4 border-b border-[#FFE4EC]">
-        <div className="flex items-center gap-2.5 mb-0.5">
-          {/* Logo Icon */}
-          <div className="w-8 h-8 rounded-xl bg-[#F7477B] flex items-center justify-center shadow-[0_4px_14px_rgba(247,71,123,0.35)] flex-shrink-0">
-            <Sparkles className="w-4 h-4 text-white" />
+      <div className="px-5 pt-6 pb-4 border-b border-white/10">
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5">
+            {/* Logo Icon */}
+            <div className="w-9 h-9 rounded-xl bg-[#D4AF37] flex items-center justify-center shadow-[0_4px_16px_rgba(212,175,55,0.3)] flex-shrink-0">
+              <Scissors className="w-4 h-4 text-[#0F1012]" />
+            </div>
+            <div>
+              <h1 className="text-base font-extrabold text-zinc-100 tracking-tight leading-none">Noir Cut</h1>
+              <p className="text-[10px] font-bold text-[#D4AF37] uppercase tracking-widest leading-tight mt-1">
+                Barbershop
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-base font-extrabold text-[#C0365A] tracking-tight leading-none">AuraDesk</h1>
-            <p className="text-[9px] font-bold text-[#F7477B] uppercase tracking-widest leading-tight mt-0.5 opacity-80">
-              Salon &amp; Kecantikan
-            </p>
-          </div>
+          {onCloseDrawer && (
+            <button
+              onClick={onCloseDrawer}
+              className="min-[1025px]:hidden p-2 rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label="Tutup Menu"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
-        <p className="text-[9px] font-semibold text-gray-400 uppercase tracking-wider mt-2 pl-0.5">
-          Fenina Salon &amp; Reflexology
-        </p>
       </div>
 
       {/* ── CTA BUTTON ── */}
@@ -82,13 +94,13 @@ export default function Sidebar({
         {userRole !== 'Terapis' ? (
           <button 
             onClick={() => onTabChange('pos')}
-            className="w-full bg-[#F7477B] text-white hover:bg-[#C0365A] transition-all duration-200 rounded-full py-2.5 px-4 flex justify-center items-center gap-2 font-bold cursor-pointer text-xs shadow-[0_4px_14px_rgba(247,71,123,0.30)] hover:shadow-[0_6px_20px_rgba(247,71,123,0.40)] hover:-translate-y-0.5 active:translate-y-0 uppercase tracking-wider"
+            className="w-full min-h-[44px] bg-[#D4AF37] text-[#0F1012] hover:bg-[#E5C158] transition-all duration-200 rounded-xl py-2.5 px-4 flex justify-center items-center gap-2 font-bold cursor-pointer text-xs shadow-[0_4px_16px_rgba(212,175,55,0.25)] hover:shadow-[0_6px_22px_rgba(212,175,55,0.35)] active:scale-[0.99] uppercase tracking-wider"
           >
             <Plus className="w-3.5 h-3.5" />
             Pemesanan POS Cepat
           </button>
         ) : (
-          <div className="w-full bg-gray-50 text-gray-400 border border-gray-200 rounded-full py-2.5 px-4 flex justify-center items-center gap-2 font-semibold text-xs select-none opacity-70 cursor-not-allowed">
+          <div className="w-full min-h-[44px] bg-zinc-800/70 text-zinc-400 border border-white/10 rounded-xl py-2.5 px-4 flex justify-center items-center gap-2 font-semibold text-xs select-none opacity-70 cursor-not-allowed">
             <Plus className="w-3.5 h-3.5" />
             Menu POS Terkunci
           </div>
@@ -96,7 +108,7 @@ export default function Sidebar({
       </div>
 
       {/* ── NAVIGATION ── */}
-      <nav className="flex-1 flex flex-col gap-0.5 overflow-y-auto px-3 py-2">
+      <nav className="flex-1 flex flex-col gap-1 overflow-y-auto px-3 py-2">
         {navItems.map((item) => {
           const IconComponent = item.icon;
           const isActive = currentTab === item.id;
@@ -106,22 +118,22 @@ export default function Sidebar({
               key={item.id}
               onClick={() => onTabChange(item.id)}
               className={`
-                group flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-[13px] 
+                group flex items-center gap-3 px-3.5 py-2.5 min-h-[42px] rounded-xl font-medium text-[13px] 
                 transition-all duration-200 cursor-pointer w-full text-left
                 ${isActive 
-                  ? 'bg-[#FFF0F5] text-[#C0365A] font-semibold shadow-[0_2px_8px_rgba(247,71,123,0.08)]' 
-                  : 'text-gray-500 hover:bg-[#FFF7FA] hover:text-[#C0365A]'
+                  ? 'bg-[#D4AF37]/15 text-[#D4AF37] font-semibold border border-[#D4AF37]/30 shadow-[0_2px_10px_rgba(0,0,0,0.25)]' 
+                  : 'text-zinc-300 border border-transparent hover:bg-white/5 hover:text-zinc-100'
                 }
               `}
             >
               <IconComponent 
                 className={`w-[17px] h-[17px] flex-shrink-0 transition-colors ${
-                  isActive ? 'text-[#F7477B]' : 'text-gray-400 group-hover:text-[#F7477B]'
+                  isActive ? 'text-[#D4AF37]' : 'text-zinc-400 group-hover:text-[#D4AF37]'
                 }`} 
               />
               <span className="flex-1 leading-none">{item.label}</span>
               {isActive && (
-                <ChevronRight className="w-3.5 h-3.5 text-[#F9A8BF] ml-auto flex-shrink-0" />
+                <ChevronRight className="w-3.5 h-3.5 text-[#D4AF37] ml-auto flex-shrink-0" />
               )}
             </button>
           );
@@ -129,19 +141,19 @@ export default function Sidebar({
       </nav>
 
       {/* ── FOOTER / USER SECTION ── */}
-      <div className="px-4 pt-3 pb-4 border-t border-[#FFE4EC]">
+      <div className="px-4 pt-3 pb-4 border-t border-white/10">
         {/* User Info Card */}
-        <div className="bg-[#FFF7FA] rounded-2xl px-3 py-3 mb-3 border border-[#FFE4EC]">
+        <div className="bg-[#181A1F] rounded-2xl px-3 py-3 mb-3 border border-white/10 shadow-sm">
           <div className="flex items-center gap-3">
             {/* Avatar */}
-            <div className="w-9 h-9 rounded-xl bg-[#F7477B] flex items-center justify-center flex-shrink-0 shadow-[0_2px_8px_rgba(247,71,123,0.25)]">
-              <User className="w-4 h-4 text-white" />
+            <div className="w-9 h-9 rounded-xl bg-[#D4AF37] flex items-center justify-center flex-shrink-0 shadow-[0_2px_10px_rgba(212,175,55,0.25)]">
+              <User className="w-4 h-4 text-[#0F1012]" />
             </div>
             <div className="min-w-0 flex-1">
-              <span className="text-xs font-bold text-[#C0365A] block truncate max-w-[140px] leading-tight">
+              <span className="text-xs font-bold text-zinc-100 block truncate max-w-[140px] leading-tight">
                 {currentUser?.nama_lengkap || currentUser?.email || 'Pengguna'}
               </span>
-              <span className={`text-[9px] font-bold uppercase tracking-wider mt-0.5 inline-block px-1.5 py-0.5 rounded-md ${roleColor}`}>
+              <span className={`text-[9px] font-bold uppercase tracking-wider mt-1 inline-block px-1.5 py-0.5 rounded-md ${roleColor}`}>
                 {roleLabel}
               </span>
             </div>
@@ -151,12 +163,34 @@ export default function Sidebar({
         {/* Logout */}
         <button 
           onClick={onLogout}
-          className="w-full text-[11px] font-semibold tracking-wide text-gray-500 flex items-center gap-2 hover:text-[#C0365A] px-1.5 cursor-pointer transition-colors group"
+          className="w-full min-h-[40px] text-[11px] font-semibold tracking-wide text-zinc-300 flex items-center gap-2 hover:text-[#D4AF37] px-2 rounded-xl hover:bg-white/5 cursor-pointer transition-colors group"
         >
-          <LogOut className="w-3.5 h-3.5 group-hover:text-[#F7477B] transition-colors" />
+          <LogOut className="w-3.5 h-3.5 text-zinc-400 group-hover:text-[#D4AF37] transition-colors" />
           Sistem Keluar
         </button>
       </div>
     </aside>
+  );
+
+  return (
+    <>
+      {/* Desktop fixed sidebar (> 1024px) */}
+      <div className="hidden min-[1025px]:flex fixed left-0 top-0 z-40">
+        {sidebarContent}
+      </div>
+
+      {/* Tablet / Mobile collapsible drawer (<= 1024px) */}
+      {isDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex min-[1025px]:hidden">
+          <div
+            className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+            onClick={onCloseDrawer}
+          />
+          <div className="relative z-10 h-screen">
+            {sidebarContent}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
