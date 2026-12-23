@@ -397,7 +397,7 @@ BEGIN
 
         IF v_has_items THEN
             -- Sum up actual service prices from services table
-            SELECT COALESCE(SUM(s.harga_jual), 0.00) INTO v_items_subtotal
+            SELECT COALESCE(SUM(s.harga_jual * COALESCE(ti.quantity, 1)), 0.00) INTO v_items_subtotal
             FROM transaction_items ti
             JOIN services s ON ti.service_id = s.id
             WHERE ti.transaction_id = NEW.id;

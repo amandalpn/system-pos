@@ -694,32 +694,8 @@ export default function App() {
 
 
   const fetchDiscounts = async () => {
-    try {
-      if (isOnline) {
-        const { supabase } = await import('./lib/supabaseClient');
-        const { data, error } = await supabase
-          .from('discounts')
-          .select('*')
-          .eq('is_active', true);
-        if (error) throw error;
-        if (data && data.length > 0) {
-          localStorage.setItem('fsrms_discounts', JSON.stringify(data));
-          setDiscounts(data);
-          return;
-        }
-      }
-    } catch (err) {
-      console.warn("Failed to fetch discounts from Supabase, loading from LocalStorage:", err);
-    }
-
-    try {
-      const stored = localStorage.getItem('fsrms_discounts');
-      if (stored) {
-        setDiscounts(JSON.parse(stored));
-      }
-    } catch (err) {
-      console.error("Failed to load offline discounts:", err);
-    }
+    localStorage.removeItem('fsrms_discounts');
+    setDiscounts([]);
   };
 
   // Connectivity Detection via navigator.onLine + browser events
