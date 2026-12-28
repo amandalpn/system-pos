@@ -744,6 +744,7 @@ export async function safeAddToQueue(mutationData, isMigration = false) {
       operator_name: mutationData.payload?.operator_name || '',
       starting_cash: Number(mutationData.payload?.starting_cash) || 0
     } : mutationData.type === 'CLOSE_CASH_SHIFT' ? {
+      shift_id: mutationData.payload?.id || null,
       actual_cash: Number(mutationData.payload?.actual_cash) || 0,
       expected_cash: Number(mutationData.payload?.expected_cash) || 0
     } : undefined;

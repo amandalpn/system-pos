@@ -12,8 +12,15 @@ import {
   getTodayPettyCashList,
   addPettyCashEntry,
   deletePettyCashEntry,
+  fetchTodayPettyCashFromCloud,
+  syncPettyCashEntryToCloud,
+  deletePettyCashEntryFromCloud,
   getTodayTipsList,
   addCapsterTipEntry,
+  deleteCapsterTipEntry,
+  fetchTodayTipsFromCloud,
+  syncCapsterTipToCloud,
+  deleteCapsterTipEntryFromCloud,
 } from '../utils/barbershopOps';
 
 // Import newly refactored subcomponents
@@ -21,6 +28,7 @@ import ProductCatalog from './pos/ProductCatalog';
 import CartPanel from './pos/CartPanel';
 import CustomerSelector from './pos/CustomerSelector';
 import ReceiptModal from './pos/ReceiptModal';
+import { POSTerminalSkeleton, Skeleton } from './Skeletons';
 
 type PaymentMethod = 'Cash' | 'QRIS' | 'Bank Transfer';
 type OfflineVerificationMode = 'sender' | 'photo';
@@ -33,8 +41,11 @@ interface POSTerminalViewProps {
   onRefreshQueues: () => void;
   preFilledCart?: {
     customerId: string;
-    treatmentId: string;
-    appointmentId: string;
+    customerName?: string;
+    treatmentId?: string;
+    capsterId?: string;
+    capsterName?: string;
+    appointmentId?: string;
   } | null;
   onClearPreFilledCart?: () => void;
   discounts: Discount[];
@@ -47,6 +58,7 @@ interface POSTerminalViewProps {
   offlineQueue?: any[];
   isMobile?: boolean;
   therapists?: Therapist[];
+  userRole?: string;
 }
 
 const MEANINGLESS_INPUTS = ['', '.', '-', 'test', 'xxx', 'asdf', '0', '00', 'n/a'];
@@ -71,6 +83,7 @@ export default function POSTerminalView({
   offlineQueue = [],
   isMobile = false,
   therapists = [],
+  userRole = 'Kasir/Front Desk',
 }: POSTerminalViewProps) {
   const activeCapsters = useMemo(
     () => (therapists || []).filter((t) => t.is_active !== false),
@@ -156,6 +169,7 @@ export default function POSTerminalView({
   }>>([]);
   const [reprintTx, setReprintTx] = useState<{
     id: string;
+    createdAt?: string;
     customerName: string;
     paymentMethod: 'Cash' | 'QRIS' | 'Bank Transfer';
     subtotal: number;
@@ -197,7 +211,7 @@ export default function POSTerminalView({
     if (isNaN(amt) || amt <= 0) return;
 
     const chosenName = tipCapsterName || activeCapsters[0]?.nama || 'Kapster';
-    addCapsterTipEntry({
+    const createdTip = addCapsterTipEntry({
       capsterName: chosenName,
       amount: amt,
       note: tipNoteInput.trim() || undefined,
@@ -205,6 +219,9 @@ export default function POSTerminalView({
     setTipsList(getTodayTipsList());
     setTipAmountInput('');
     setTipNoteInput('');
+    if (createdTip && isOnline) {
+      void syncCapsterTipToCloud(createdTip);
+    }
   };
 
   const handleAddPettyCash = (e: React.FormEvent) => {
@@ -212,7 +229,7 @@ export default function POSTerminalView({
     const amt = parseFloat(pettyAmount);
     if (isNaN(amt) || amt <= 0 || !pettyNote.trim()) return;
 
-    addPettyCashEntry({
+    const created = addPettyCashEntry({
       shiftId: activeShift?.id,
       category: pettyCategory,
       note: pettyNote.trim(),
@@ -222,16 +239,52 @@ export default function POSTerminalView({
     setPettyCashList(getTodayPettyCashList());
     setPettyAmount('');
     setPettyNote('');
+    if (created && isOnline) {
+      void syncPettyCashEntryToCloud(created);
+    }
   };
 
   const handleDeletePettyCash = (id: string) => {
+    if (userRole !== 'Owner/Manager') return;
     deletePettyCashEntry(id);
     setPettyCashList(getTodayPettyCashList());
+    if (isOnline) {
+      void deletePettyCashEntryFromCloud(id);
+    }
   };
+
+  const handleDeleteCapsterTip = (id: string) => {
+    if (userRole !== 'Owner/Manager') return;
+    deleteCapsterTipEntry(id);
+    setTipsList(getTodayTipsList());
+    if (isOnline) {
+      void deleteCapsterTipEntryFromCloud(id);
+    }
+  };
+
+  useEffect(() => {
+    if (!isAuthReady || !isOnline) return;
+    fetchTodayPettyCashFromCloud().then((items) => {
+      setPettyCashList(items);
+    });
+    fetchTodayTipsFromCloud().then((tips) => {
+      setTipsList(tips);
+    });
+  }, [isAuthReady, isOnline]);
 
   // --- Shift / Cash Harian ---
   const [activeShift, setActiveShift] = useState<CashShift | null>(null);
   const [isShiftLoading, setIsShiftLoading] = useState(true);
+
+  const shiftPettyCashTotal = useMemo(
+    () =>
+      activeShift?.id
+        ? pettyCashList
+            .filter((item) => item.shiftId === activeShift.id)
+            .reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
+        : 0,
+    [pettyCashList, activeShift?.id]
+  );
 
   const [startingCashInput, setStartingCashInput] = useState('');
   const [operatorNameInput, setOperatorNameInput] = useState('');
@@ -263,21 +316,52 @@ export default function POSTerminalView({
     }
   }, [currentUser]);
 
-  // Sync Shift state
+  // Sync Shift state (verify local shift OR restore active Open shift from Supabase for cross-browser consistency)
   const fetchCashShifts = async () => {
-    if (!isOnline || !activeShift?.id) return;
+    if (!isOnline) return;
     try {
       const { supabase } = await import('../lib/supabaseClient');
-      const { data, error } = await supabase
-        .from('cash_shifts')
-        .select('*')
-        .eq('id', activeShift.id)
-        .maybeSingle();
 
-      if (error) throw error;
-      if (data) {
-        setActiveShift(data as CashShift);
-        await saveActiveShift(data);
+      if (activeShift?.id) {
+        const { data, error } = await supabase
+          .from('cash_shifts')
+          .select('*')
+          .eq('id', activeShift.id)
+          .maybeSingle();
+
+        if (error) throw error;
+        if (data) {
+          if (data.status === 'Closed') {
+            setActiveShift(null);
+            await clearActiveShift();
+          } else {
+            setActiveShift(data as CashShift);
+            await saveActiveShift(data);
+          }
+        }
+        return;
+      }
+
+      if (!hasPendingClose) {
+        const todayJakarta = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+        const startOfTodayJakarta = new Date(`${todayJakarta}T00:00:00+07:00`).toISOString();
+        const { data: openShift, error: openErr } = await supabase
+          .from('cash_shifts')
+          .select('*')
+          .eq('status', 'Open')
+          .gte('start_time', startOfTodayJakarta)
+          .order('start_time', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (openErr) throw openErr;
+        if (openShift) {
+          setActiveShift(openShift as CashShift);
+          await saveActiveShift(openShift);
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('shift-updated'));
+          }
+        }
       }
     } catch (err) {
       console.error('Failed to verify shift on server:', err);
@@ -341,11 +425,30 @@ export default function POSTerminalView({
     }
   };
 
-  const handleCloseShift = async () => {
-    if (!activeShift?.id || !actualCashInput || !isAuthReady) return;
+  const [closeShiftSummary, setCloseShiftSummary] = useState<{
+    startingCash: number;
+    cashSales: number;
+    pettyCash: number;
+    expectedCash: number;
+  } | null>(null);
 
-    const actualCash = parseFloat(actualCashInput);
-    const startingCash = Number(activeShift.starting_cash) || 0;
+  const computeShiftCashBreakdown = async (shift: CashShift | null) => {
+    const startingCash = Number(shift?.starting_cash) || 0;
+    const activeShiftPetty = shift?.id
+      ? pettyCashList
+          .filter((item) => item.shiftId === shift.id)
+          .reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
+      : 0;
+
+    if (!shift?.id) {
+      return {
+        startingCash,
+        cashSales: 0,
+        pettyCash: 0,
+        expectedCash: startingCash,
+      };
+    }
+
     let onlineCashSum = 0;
     const onlineTxIds = new Set<string>();
 
@@ -355,7 +458,7 @@ export default function POSTerminalView({
         const { data: shiftCashTxs, error: cashErr } = await supabase
           .from('transactions')
           .select('id, total_amount')
-          .eq('shift_id', activeShift.id)
+          .eq('shift_id', shift.id)
           .eq('status', 'Done')
           .eq('payment_method', 'Cash');
 
@@ -375,11 +478,40 @@ export default function POSTerminalView({
         item.type === 'CREATE_TRANSACTION' &&
         !onlineTxIds.has(item.id) &&
         item.metadata?.payment_method === 'Cash' &&
-        item.metadata?.shift_id === activeShift.id
+        item.metadata?.shift_id === shift.id
       )
       .reduce((sum: number, item: any) => sum + (Number(item.metadata?.total_amount) || 0), 0);
 
-    const expectedCash = startingCash + onlineCashSum + offlineCashSum;
+    const cashSales = onlineCashSum + offlineCashSum;
+    const expectedCash = startingCash + cashSales - activeShiftPetty;
+
+    return {
+      startingCash,
+      cashSales,
+      pettyCash: activeShiftPetty,
+      expectedCash,
+    };
+  };
+
+  useEffect(() => {
+    if (!isCloseShiftModalOpen || !activeShift?.id) {
+      setCloseShiftSummary(null);
+      return;
+    }
+    let cancelled = false;
+    computeShiftCashBreakdown(activeShift).then((summary) => {
+      if (!cancelled) setCloseShiftSummary(summary);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isCloseShiftModalOpen, activeShift?.id, shiftPettyCashTotal, offlineQueue, isOnline]);
+
+  const handleCloseShift = async () => {
+    if (!activeShift?.id || !actualCashInput || !isAuthReady) return;
+
+    const actualCash = parseFloat(actualCashInput);
+    const { expectedCash } = await computeShiftCashBreakdown(activeShift);
 
     const payload = {
       id: activeShift.id,
@@ -424,13 +556,30 @@ export default function POSTerminalView({
     }
   };
 
-  // Auto-fill draft transaction from appointment
+  // Auto-fill draft transaction from appointment or walk-in queue
   useEffect(() => {
     if (preFilledCart) {
-      const treatment = treatments.find((t) => t.id === preFilledCart.treatmentId);
-      if (treatment) {
-        setCart([{ treatment, quantity: 1 }]);
+      if (preFilledCart.treatmentId) {
+        const treatment = treatments.find((t) => t.id === preFilledCart.treatmentId);
+        if (treatment) {
+          setCart([
+            {
+              treatment,
+              quantity: 1,
+              capster_id: preFilledCart.capsterId,
+              capster_name: preFilledCart.capsterName,
+            },
+          ]);
+        }
+      }
+      if (preFilledCart.customerId) {
         setSelectedCustomerId(preFilledCart.customerId);
+      }
+      if (preFilledCart.customerName) {
+        setCheckoutCustomerMode('fast');
+        setCustomerNameInput(preFilledCart.customerName);
+      }
+      if (preFilledCart.appointmentId) {
         setActiveAppointmentId(preFilledCart.appointmentId);
       }
       if (onClearPreFilledCart) {
@@ -504,10 +653,19 @@ export default function POSTerminalView({
   }, [requiresOfflineVerification, offlineVerificationMode, senderName, compressedImageMeta]);
 
   const hasPendingClose = useMemo(() => {
-    return Array.isArray(offlineQueue) && offlineQueue.some(item => item.type === 'CLOSE_CASH_SHIFT');
-  }, [offlineQueue]);
+    if (!activeShift?.id || !Array.isArray(offlineQueue)) return false;
+    return offlineQueue.some(
+      (item) =>
+        item.type === 'CLOSE_CASH_SHIFT' &&
+        item.metadata?.shift_id === activeShift.id
+    );
+  }, [offlineQueue, activeShift?.id]);
 
-  const isCheckoutDisabled = cart.length === 0 || !isOfflineVerificationSatisfied || hasPendingClose;
+  const hasMissingCapster = useMemo(() => {
+    return activeCapsters.length > 0 && cart.some((item) => !item.capster_id);
+  }, [activeCapsters.length, cart]);
+
+  const isCheckoutDisabled = cart.length === 0 || !isOfflineVerificationSatisfied || hasPendingClose || hasMissingCapster;
 
   // Cart operations
   const addToCart = (treatment: Treatment) => {
@@ -1089,34 +1247,27 @@ export default function POSTerminalView({
 
   // Loading state
   if (isShiftLoading) {
-    return (
-      <div className="flex-1 flex items-center justify-center h-full bg-[#0F1012]">
-        <div className="flex flex-col items-center gap-3 text-zinc-400">
-          <RefreshCw className="w-7 h-7 animate-spin text-[#D4AF37]" />
-          <p className="text-xs font-bold text-zinc-200">Memuat sesi shift...</p>
-        </div>
-      </div>
-    );
+    return <POSTerminalSkeleton />;
   }
 
   // Shift Gatekeeper
-  if (!activeShift) {
+  if (!activeShift || hasPendingClose) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-6 h-full max-w-[1280px] mx-auto w-full font-sans bg-[#0F1012]">
-        <div className="max-w-md w-full bg-[#181A1F] p-8 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.6)] border border-white/10 text-center space-y-6">
-          <div className="w-16 h-16 bg-[#D4AF37] rounded-2xl flex items-center justify-center mx-auto text-[#0F1012] mb-2 shadow-[0_8px_24px_rgba(212,175,55,0.3)]">
-            <Banknote className="w-7 h-7" />
+        <div className="max-w-md w-full bg-[#181A1F] p-7 rounded-2xl shadow-sm border border-white/10 text-center space-y-5">
+          <div className="w-14 h-14 bg-[#D4AF37] rounded-2xl flex items-center justify-center mx-auto text-[#0F1012] mb-1">
+            <Banknote className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-lg font-extrabold text-zinc-100">Buka Shift Kasir</h2>
-            <p className="text-xs text-zinc-300 font-medium leading-relaxed mt-2">
+            <h2 className="text-lg font-bold text-zinc-100">Buka Shift Kasir</h2>
+            <p className="text-xs text-zinc-300 font-medium leading-relaxed mt-1.5">
               Deklarasikan identitas kasir bertugas dan saldo kas awal laci sebelum melayani transaksi penjualan.
             </p>
           </div>
 
           {/* Cashier Name Input */}
-          <div className="space-y-2 text-left">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300">
+          <div className="space-y-1.5 text-left">
+            <label htmlFor="operator-name-input" className="text-xs font-medium text-zinc-300 block">
               Nama Lengkap Kasir/Operator <span className="text-red-400">*</span>
             </label>
             <input
@@ -1125,31 +1276,31 @@ export default function POSTerminalView({
               value={operatorNameInput}
               onChange={(e) => setOperatorNameInput(e.target.value)}
               placeholder="Masukkan nama operator..."
-              className={`w-full bg-[#22252C] border rounded-xl py-3.5 px-4 text-xs font-semibold text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#D4AF37] focus:ring-2 focus:ring-[rgba(212,175,55,0.18)] transition-all ${
+              className={`w-full bg-[#22252C] border rounded-xl py-3 px-4 text-xs font-medium text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#D4AF37] focus:ring-2 focus:ring-[rgba(212,175,55,0.18)] transition-colors ${
                 operatorNameInput.length > 0 && !isOperatorNameValid
                   ? 'border-red-400'
                   : 'border-white/10'
               }`}
             />
             {operatorNameInput.length > 0 && !isOperatorNameValid && (
-              <p className="text-[10px] text-red-400 font-semibold flex items-center gap-1">
+              <p className="text-[11px] text-red-400 font-medium flex items-center gap-1">
                 <AlertCircle className="w-3.5 h-3.5" /> Nama minimal 3 karakter.
               </p>
             )}
           </div>
 
           {/* Saldo Awal Kas Input */}
-          <div className="space-y-2 text-left">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300">Saldo Awal Kas Laci</label>
+          <div className="space-y-1.5 text-left">
+            <label htmlFor="starting-cash-input" className="text-xs font-medium text-zinc-300 block">Saldo Awal Kas Laci</label>
             <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-bold text-[#D4AF37]">Rp</span>
+              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#D4AF37]">Rp</span>
               <input
                 type="number"
                 id="starting-cash-input"
                 value={startingCashInput}
                 onChange={(e) => setStartingCashInput(e.target.value)}
                 placeholder="0"
-                className="w-full bg-[#22252C] border border-white/10 rounded-xl py-3.5 pl-10 pr-4 text-xs font-mono text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#D4AF37] focus:ring-2 focus:ring-[rgba(212,175,55,0.18)] transition-all"
+                className="w-full bg-[#22252C] border border-white/10 rounded-xl py-3 pl-10 pr-4 text-xs font-semibold tabular-nums text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#D4AF37] focus:ring-2 focus:ring-[rgba(212,175,55,0.18)] transition-colors"
               />
             </div>
           </div>
@@ -1158,13 +1309,13 @@ export default function POSTerminalView({
             onClick={handleOpenShift}
             disabled={!isOpenShiftReady}
             id="open-shift-btn"
-            className="w-full min-h-[48px] bg-[#D4AF37] text-[#0F1012] font-bold uppercase tracking-wider text-xs py-3.5 rounded-xl hover:bg-[#E5C158] shadow-[0_4px_20px_rgba(212,175,55,0.28)] hover:shadow-[0_6px_28px_rgba(212,175,55,0.38)] active:scale-[0.99] transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none cursor-pointer"
+            className="w-full min-h-[46px] bg-[#D4AF37] text-[#0F1012] font-semibold text-xs py-3 rounded-xl hover:bg-[#E5C158] active:scale-[0.99] transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
             Buka Shift &amp; Jualan
           </button>
 
           {!isOpenShiftReady && (
-            <p className="text-[9px] text-red-400 font-bold uppercase tracking-wider -mt-3">
+            <p className="text-[11px] text-red-400 font-medium -mt-2">
               {!isOperatorNameValid ? 'Lengkapi nama operator kasir.' : 'Saldo laci wajib dideklarasikan.'}
             </p>
           )}
@@ -1225,7 +1376,7 @@ export default function POSTerminalView({
       />
 
       {/* LEFT COLUMN: Product / Service Catalog */}
-      <div className="flex-1 min-h-0 overflow-y-auto">
+      <div className="flex-1 min-w-0 min-h-0 overflow-y-auto">
         <ProductCatalog
           filteredTreatments={filteredTreatments}
           cart={cart}
@@ -1245,107 +1396,107 @@ export default function POSTerminalView({
         />
       </div>
 
-      {/* RIGHT COLUMN: Cart Panel (Statis di tablet/desktop, Bottom Sheet di mobile) */}
-      {!isMobile ? (
-        <div className="w-full md:w-[320px] lg:w-[400px] flex-shrink-0 flex flex-col min-h-0 h-full">
-          <CartPanel
-            cart={cart}
-            removeFromCart={removeFromCart}
-            subtotal={subtotal}
-            discountAmount={discountAmount}
-            activeDiscount={activeDiscount}
-            grandTotal={grandTotal}
-            activeCustomer={activeCustomer}
-            selectedCustomerId={selectedCustomerId}
-            setSelectedCustomerId={setSelectedCustomerId}
-            customers={customers}
-            CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
-            isCheckoutDisabled={isCheckoutDisabled}
-            hasPendingClose={hasPendingClose}
-            requiresOfflineVerification={requiresOfflineVerification}
-            offlineVerificationMode={offlineVerificationMode}
-            setOfflineVerificationMode={setOfflineVerificationMode}
-            senderName={senderName}
-            setSenderName={setSenderName}
-            compressedImageMeta={compressedImageMeta}
-            isCompressing={isCompressing}
-            triggerFileSelect={triggerFileSelect}
-            handleCheckout={handleCheckout}
-            paymentMethod={paymentMethod}
-            setPaymentMethod={setPaymentMethod}
-            isOnline={isOnline}
-            therapists={activeCapsters}
-            updateCartItemCapster={updateCartItemCapster}
-          />
-        </div>
-      ) : (
-        isMobileCartOpen && (
-          <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/70 backdrop-blur-sm animate-fade-in">
-            <div className="absolute inset-0" onClick={() => setIsMobileCartOpen(false)} />
-            <div className="relative bg-[#181A1F] border-t border-white/10 rounded-t-3xl shadow-2xl flex flex-col h-[85vh] z-50">
-              <div className="px-6 py-4 border-b border-white/10 flex justify-between items-center flex-shrink-0 bg-[#14161A] rounded-t-3xl">
-                <div>
-                  <h3 className="text-sm font-bold text-zinc-100 uppercase tracking-wider">Keranjang Belanja</h3>
-                  <span className="text-[10px] text-zinc-400">Total: {cart.length} item layanan</span>
-                </div>
-                <button 
-                  onClick={() => setIsMobileCartOpen(false)} 
-                  className="text-zinc-300 hover:text-[#D4AF37] font-bold p-1 bg-[#22252C] border border-white/10 rounded-full w-9 h-9 flex items-center justify-center shadow-sm cursor-pointer"
-                >
-                  ✕
-                </button>
+      {/* RIGHT COLUMN: Cart Panel (Statis di tablet/desktop >= 768px, Bottom Sheet di mobile < 768px) */}
+      <div className="hidden md:flex md:w-[320px] lg:w-[380px] flex-shrink-0 flex-col min-h-0 h-full">
+        <CartPanel
+          cart={cart}
+          removeFromCart={removeFromCart}
+          subtotal={subtotal}
+          discountAmount={discountAmount}
+          activeDiscount={activeDiscount}
+          grandTotal={grandTotal}
+          activeCustomer={activeCustomer}
+          selectedCustomerId={selectedCustomerId}
+          setSelectedCustomerId={setSelectedCustomerId}
+          customers={customers}
+          CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
+          isCheckoutDisabled={isCheckoutDisabled}
+          hasPendingClose={hasPendingClose}
+          hasMissingCapster={hasMissingCapster}
+          requiresOfflineVerification={requiresOfflineVerification}
+          offlineVerificationMode={offlineVerificationMode}
+          setOfflineVerificationMode={setOfflineVerificationMode}
+          senderName={senderName}
+          setSenderName={setSenderName}
+          compressedImageMeta={compressedImageMeta}
+          isCompressing={isCompressing}
+          triggerFileSelect={triggerFileSelect}
+          handleCheckout={handleCheckout}
+          paymentMethod={paymentMethod}
+          setPaymentMethod={setPaymentMethod}
+          isOnline={isOnline}
+          therapists={activeCapsters}
+          updateCartItemCapster={updateCartItemCapster}
+        />
+      </div>
+
+      {isMobileCartOpen && (
+        <div className="md:hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/70 backdrop-blur-sm animate-fade-in">
+          <div className="absolute inset-0" onClick={() => setIsMobileCartOpen(false)} />
+          <div className="relative bg-[#181A1F] border-t border-white/10 rounded-t-2xl shadow-sm flex flex-col h-[85vh] z-50">
+            <div className="px-6 py-4 border-b border-white/10 flex justify-between items-center flex-shrink-0 bg-[#14161A] rounded-t-2xl">
+              <div>
+                <h3 className="text-sm font-bold text-zinc-100">Keranjang Belanja</h3>
+                <span className="text-[11px] text-zinc-400">Total: {cart.length} item layanan</span>
               </div>
-              <div className="flex-1 overflow-y-auto p-4 pb-20">
-                <CartPanel
-                  cart={cart}
-                  removeFromCart={removeFromCart}
-                  subtotal={subtotal}
-                  discountAmount={discountAmount}
-                  activeDiscount={activeDiscount}
-                  grandTotal={grandTotal}
-                  activeCustomer={activeCustomer}
-                  selectedCustomerId={selectedCustomerId}
-                  setSelectedCustomerId={setSelectedCustomerId}
-                  customers={customers}
-                  CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
-                  isCheckoutDisabled={isCheckoutDisabled}
-                  hasPendingClose={hasPendingClose}
-                  requiresOfflineVerification={requiresOfflineVerification}
-                  offlineVerificationMode={offlineVerificationMode}
-                  setOfflineVerificationMode={setOfflineVerificationMode}
-                  senderName={senderName}
-                  setSenderName={setSenderName}
-                  compressedImageMeta={compressedImageMeta}
-                  isCompressing={isCompressing}
-                  triggerFileSelect={triggerFileSelect}
-                  handleCheckout={async () => {
-                    await handleCheckout();
-                    setIsMobileCartOpen(false);
-                  }}
-                  paymentMethod={paymentMethod}
-                  setPaymentMethod={setPaymentMethod}
-                  isOnline={isOnline}
-                  therapists={activeCapsters}
-                  updateCartItemCapster={updateCartItemCapster}
-                />
-              </div>
+              <button 
+                onClick={() => setIsMobileCartOpen(false)} 
+                className="text-zinc-300 hover:text-[#D4AF37] font-bold p-1 bg-[#22252C] border border-white/10 rounded-full w-9 h-9 flex items-center justify-center cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 pb-20">
+              <CartPanel
+                cart={cart}
+                removeFromCart={removeFromCart}
+                subtotal={subtotal}
+                discountAmount={discountAmount}
+                activeDiscount={activeDiscount}
+                grandTotal={grandTotal}
+                activeCustomer={activeCustomer}
+                selectedCustomerId={selectedCustomerId}
+                setSelectedCustomerId={setSelectedCustomerId}
+                customers={customers}
+                CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
+                isCheckoutDisabled={isCheckoutDisabled}
+                hasPendingClose={hasPendingClose}
+                hasMissingCapster={hasMissingCapster}
+                requiresOfflineVerification={requiresOfflineVerification}
+                offlineVerificationMode={offlineVerificationMode}
+                setOfflineVerificationMode={setOfflineVerificationMode}
+                senderName={senderName}
+                setSenderName={setSenderName}
+                compressedImageMeta={compressedImageMeta}
+                isCompressing={isCompressing}
+                triggerFileSelect={triggerFileSelect}
+                handleCheckout={async () => {
+                  await handleCheckout();
+                  setIsMobileCartOpen(false);
+                }}
+                paymentMethod={paymentMethod}
+                setPaymentMethod={setPaymentMethod}
+                isOnline={isOnline}
+                therapists={activeCapsters}
+                updateCartItemCapster={updateCartItemCapster}
+              />
             </div>
           </div>
-        )
+        </div>
       )}
 
-      {/* Floating Action Button (FAB) Keranjang di Mobile */}
-      {isMobile && cart.length > 0 && !isMobileCartOpen && (
+      {/* Floating Action Button (FAB) Keranjang di Mobile / Tablet Kecil */}
+      {cart.length > 0 && !isMobileCartOpen && (
         <button 
           onClick={() => setIsMobileCartOpen(true)}
-          className="fixed bottom-20 right-5 z-40 min-h-[48px] bg-[#D4AF37] text-[#0F1012] font-extrabold py-3.5 px-6 rounded-full flex items-center gap-2 shadow-2xl hover:bg-[#E5C158] active:scale-95 transition-all text-xs uppercase tracking-wider cursor-pointer"
+          className="md:hidden fixed bottom-20 right-5 z-40 min-h-[48px] bg-[#D4AF37] text-[#0F1012] font-bold py-3 px-5 rounded-full flex items-center gap-2 shadow-sm hover:bg-[#E5C158] active:scale-95 transition-colors text-xs cursor-pointer"
         >
           <span className="relative flex h-2 w-2">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#0F1012] opacity-75"></span>
             <span className="relative inline-flex rounded-full h-2 w-2 bg-[#0F1012]"></span>
           </span>
           <span>Tinjau Keranjang ({cart.length})</span>
-          <span className="font-mono bg-black/15 px-2 py-0.5 rounded-md">Rp {(grandTotal / 1000).toFixed(0)}K</span>
+          <span className="tabular-nums bg-black/15 px-2 py-0.5 rounded-md">Rp {Math.round(grandTotal / 1000)} rb</span>
         </button>
       )}
 
@@ -1378,13 +1529,16 @@ export default function POSTerminalView({
         isVoiding={isVoiding}
         transactionId={reprintTx ? reprintTx.id : lastTransactionId}
         defaultWhatsApp={reprintTx ? '' : (CHECKOUT_V2_ENABLED ? captureWA : '')}
+        isReprint={Boolean(reprintTx)}
+        transactionDate={reprintTx ? reprintTx.createdAt : null}
+        allowVoid={!reprintTx}
       />
 
       {/* Riwayat Transaksi Hari Ini Modal */}
       {isHistoryModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setIsHistoryModalOpen(false)} />
-          <div className="relative bg-[#181A1F] text-zinc-100 max-w-2xl w-full rounded-3xl p-6 shadow-2xl border border-white/10 max-h-[85vh] flex flex-col">
+          <div className="relative bg-[#181A1F] text-zinc-100 max-w-2xl w-full rounded-2xl p-6 shadow-sm border border-white/10 max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <div className="flex items-center gap-2">
                 <History className="w-5 h-5 text-[#D4AF37]" />
@@ -1403,8 +1557,24 @@ export default function POSTerminalView({
 
             <div className="flex-1 overflow-y-auto py-4 space-y-3">
               {isHistoryLoading ? (
-                <div className="py-12 text-center text-xs text-zinc-400 font-semibold">
-                  Memuat transaksi hari ini...
+                <div className="space-y-3">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="bg-[#14161A] border border-white/10 rounded-2xl p-4 flex items-center justify-between gap-4">
+                      <div className="space-y-2 flex-1">
+                        <div className="flex gap-2">
+                          <Skeleton className="w-16 h-4" />
+                          <Skeleton className="w-12 h-4" />
+                          <Skeleton className="w-28 h-4" />
+                        </div>
+                        <Skeleton className="w-2/3 h-3" />
+                        <Skeleton className="w-24 h-3.5" />
+                      </div>
+                      <div className="flex gap-2">
+                        <Skeleton className="w-16 h-10 rounded-xl" />
+                        <Skeleton className="w-16 h-10 rounded-xl" />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               ) : todayHistory.length === 0 ? (
                 <div className="py-12 text-center bg-[#14161A] border border-dashed border-white/10 rounded-2xl">
@@ -1426,11 +1596,11 @@ export default function POSTerminalView({
                     >
                       <div className="min-w-0 space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs font-mono font-bold text-[#D4AF37]">{shortId}</span>
-                          <span className="text-xs font-mono text-zinc-400">{timeStr}</span>
+                          <span className="text-xs font-bold tabular-nums text-[#D4AF37]">{shortId}</span>
+                          <span className="text-xs tabular-nums text-zinc-400">{timeStr}</span>
                           <span className="text-xs font-bold text-zinc-100 truncate">{tx.customerName}</span>
                           <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase ${
+                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
                               isVoided
                                 ? 'status-error'
                                 : tx.isOfflineOnly
@@ -1438,7 +1608,7 @@ export default function POSTerminalView({
                                 : 'status-success'
                             }`}
                           >
-                            {isVoided ? 'Void' : tx.isOfflineOnly ? 'Offline Queue' : 'Lunas'}
+                            {isVoided ? 'Void' : tx.isOfflineOnly ? 'Antrean Offline' : 'Lunas'}
                           </span>
                         </div>
                         <p className="text-[11px] text-zinc-400 truncate">
@@ -1451,8 +1621,8 @@ export default function POSTerminalView({
                                 .join(', ')
                             : 'Detail layanan'}
                         </p>
-                        <p className="text-xs font-bold font-mono text-zinc-100">
-                          Rp {tx.totalAmount.toLocaleString('id-ID')} · <span className="text-zinc-400 font-sans font-semibold">{tx.paymentMethod}</span>
+                        <p className="text-xs font-bold tabular-nums text-zinc-100">
+                          Rp {tx.totalAmount.toLocaleString('id-ID')} · <span className="text-zinc-400 font-semibold">{tx.paymentMethod}</span>
                         </p>
                       </div>
 
@@ -1465,6 +1635,7 @@ export default function POSTerminalView({
                             );
                             setReprintTx({
                               id: tx.id,
+                              createdAt: tx.createdAt,
                               customerName: tx.customerName,
                               paymentMethod: tx.paymentMethod,
                               subtotal: computedSubtotal > 0 ? computedSubtotal : tx.totalAmount + tx.discountAmount,
@@ -1512,7 +1683,7 @@ export default function POSTerminalView({
       {historyVoidTarget && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setHistoryVoidTarget(null)} />
-          <div className="relative bg-[#181A1F] text-zinc-100 max-w-sm w-full rounded-3xl p-6 shadow-2xl border border-white/10 space-y-4">
+          <div className="relative bg-[#181A1F] text-zinc-100 max-w-sm w-full rounded-2xl p-6 shadow-sm border border-white/10 space-y-4">
             <div>
               <h3 className="text-base font-bold text-red-400 flex items-center gap-2">
                 <Ban className="w-5 h-5" />
@@ -1525,7 +1696,7 @@ export default function POSTerminalView({
 
             <div className="space-y-3">
               <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 block">
+                <label className="text-xs font-medium text-zinc-300 block">
                   Alasan Void *
                 </label>
                 <input
@@ -1533,12 +1704,12 @@ export default function POSTerminalView({
                   value={historyVoidReason}
                   onChange={(e) => setHistoryVoidReason(e.target.value)}
                   placeholder="Contoh: Salah input item / Batal..."
-                  className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
+                  className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-medium text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 block">
+                <label className="text-xs font-medium text-zinc-300 block">
                   PIN Owner * (Default: 123456)
                 </label>
                 <input
@@ -1550,12 +1721,12 @@ export default function POSTerminalView({
                     if (historyVoidPinError) setHistoryVoidPinError('');
                   }}
                   placeholder="Masukkan PIN Owner..."
-                  className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-semibold text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
+                  className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs tabular-nums font-semibold text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
                 />
               </div>
 
               {historyVoidPinError && (
-                <p className="text-xs font-bold text-red-400 flex items-center gap-1.5">
+                <p className="text-xs font-semibold text-red-400 flex items-center gap-1.5">
                   <AlertCircle className="w-4 h-4 flex-shrink-0" />
                   {historyVoidPinError}
                 </p>
@@ -1565,14 +1736,14 @@ export default function POSTerminalView({
             <div className="flex gap-2.5 pt-1">
               <button
                 onClick={() => setHistoryVoidTarget(null)}
-                className="flex-1 min-h-[48px] bg-[#22252C] border border-white/10 text-zinc-200 font-bold text-xs uppercase tracking-wider rounded-xl cursor-pointer"
+                className="flex-1 min-h-[44px] bg-[#22252C] border border-white/10 text-zinc-200 font-semibold text-xs rounded-xl cursor-pointer"
               >
                 Batal
               </button>
               <button
                 onClick={handleConfirmHistoryVoid}
                 disabled={isHistoryVoiding || !historyVoidReason.trim() || !historyVoidPin.trim()}
-                className="flex-1 min-h-[48px] bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl cursor-pointer disabled:opacity-50"
+                className="flex-1 min-h-[44px] bg-red-600 hover:bg-red-500 text-white font-semibold text-xs rounded-xl cursor-pointer disabled:opacity-50"
               >
                 {isHistoryVoiding ? 'Memproses...' : 'Konfirmasi Void'}
               </button>
@@ -1598,7 +1769,7 @@ export default function POSTerminalView({
       {isCloseShiftModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={() => setIsCloseShiftModalOpen(false)} />
-          <div className="relative bg-[#181A1F] text-zinc-100 max-w-sm w-full rounded-3xl p-6 shadow-2xl border border-white/10 anim-zoom-in">
+          <div className="relative bg-[#181A1F] text-zinc-100 max-w-sm w-full rounded-2xl p-6 shadow-sm border border-white/10 anim-zoom-in">
             <h3 className="text-base font-bold text-zinc-100 mb-2 flex items-center gap-2">
               <Banknote className="w-5 h-5 text-[#D4AF37]" />
               Tutup Shift Harian
@@ -1607,40 +1778,58 @@ export default function POSTerminalView({
               Masukkan jumlah uang tunai fisik riil di dalam laci kasir saat ini untuk mengakhiri sesi.
             </p>
 
-            <div className="space-y-2 text-left mb-4">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300">Saldo Fisik Kas Riil</label>
+            <div className="space-y-1.5 text-left mb-4">
+              <label className="text-xs font-medium text-zinc-300 block">Saldo Fisik Kas Riil</label>
               <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-bold text-[#D4AF37]">Rp</span>
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#D4AF37]">Rp</span>
                 <input
                   type="number"
                   value={actualCashInput}
                   onChange={(e) => setActualCashInput(e.target.value)}
                   placeholder="0"
-                  className="w-full bg-[#22252C] border border-white/10 rounded-xl py-3.5 pl-10 pr-4 text-xs font-mono text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#D4AF37] transition-all"
+                  className="w-full bg-[#22252C] border border-white/10 rounded-xl py-3 pl-10 pr-4 text-xs tabular-nums font-semibold text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#D4AF37] transition-colors"
                 />
               </div>
             </div>
 
-            {todayPettyCashTotal > 0 && (
-              <div className="mb-5 p-3 rounded-xl bg-[#22252C] border border-white/10 flex items-center justify-between text-xs">
-                <span className="text-zinc-300 font-medium">Total Kas Keluar Hari Ini:</span>
-                <span className="font-mono font-bold text-[#D4AF37]">
-                  Rp {todayPettyCashTotal.toLocaleString('id-ID')}
+            <div className="mb-5 p-3.5 rounded-xl bg-[#22252C] border border-white/10 space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-400">Modal Awal:</span>
+                <span className="tabular-nums font-semibold text-zinc-200">
+                  Rp {(closeShiftSummary?.startingCash ?? (Number(activeShift?.starting_cash) || 0)).toLocaleString('id-ID')}
                 </span>
               </div>
-            )}
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-400">Penjualan Tunai:</span>
+                <span className="tabular-nums font-semibold text-zinc-200">
+                  + Rp {(closeShiftSummary?.cashSales ?? 0).toLocaleString('id-ID')}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-400">Total Kas Keluar Shift Ini:</span>
+                <span className="tabular-nums font-semibold text-rose-400">
+                  - Rp {(closeShiftSummary?.pettyCash ?? shiftPettyCashTotal).toLocaleString('id-ID')}
+                </span>
+              </div>
+              <div className="border-t border-white/10 pt-2 flex items-center justify-between">
+                <span className="text-zinc-200 font-semibold">Kas yang Diharapkan:</span>
+                <span className="tabular-nums font-bold text-[#D4AF37] text-sm">
+                  Rp {(closeShiftSummary?.expectedCash ?? ((Number(activeShift?.starting_cash) || 0) - shiftPettyCashTotal)).toLocaleString('id-ID')}
+                </span>
+              </div>
+            </div>
 
             <div className="flex gap-3 font-sans">
               <button
                 onClick={() => setIsCloseShiftModalOpen(false)}
-                className="flex-1 min-h-[48px] bg-[#22252C] border border-white/10 text-zinc-200 font-bold uppercase tracking-wider text-[10px] py-2.5 rounded-xl hover:bg-[#2C303A] transition-colors cursor-pointer"
+                className="flex-1 min-h-[44px] bg-[#22252C] border border-white/10 text-zinc-200 font-semibold text-xs py-2.5 rounded-xl hover:bg-[#2C303A] transition-colors cursor-pointer"
               >
                 Batal
               </button>
               <button
                 onClick={handleCloseShift}
                 disabled={!actualCashInput}
-                className="flex-1 min-h-[48px] bg-red-600 text-white font-bold uppercase tracking-wider text-[10px] py-2.5 rounded-xl hover:bg-red-500 shadow-md transition-all disabled:opacity-50 cursor-pointer"
+                className="flex-1 min-h-[44px] bg-red-600 text-white font-semibold text-xs py-2.5 rounded-xl hover:bg-red-500 transition-colors disabled:opacity-50 cursor-pointer"
               >
                 Tutup Shift
               </button>
@@ -1652,7 +1841,7 @@ export default function POSTerminalView({
       {isPettyCashModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setIsPettyCashModalOpen(false)} />
-          <div className="relative bg-[#181A1F] text-zinc-100 max-w-lg w-full rounded-3xl p-6 shadow-2xl border border-white/10 max-h-[88vh] flex flex-col gap-4">
+          <div className="relative bg-[#181A1F] text-zinc-100 max-w-lg w-full rounded-2xl p-6 shadow-sm border border-white/10 max-h-[88vh] flex flex-col gap-4">
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <div className="flex items-center gap-2">
                 {opsModalTab === 'petty' ? (
@@ -1684,7 +1873,7 @@ export default function POSTerminalView({
               <button
                 type="button"
                 onClick={() => setOpsModalTab('petty')}
-                className={`flex-1 min-h-[44px] rounded-lg text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+                className={`flex-1 min-h-[42px] rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
                   opsModalTab === 'petty'
                     ? 'bg-[#D4AF37] text-[#0F1012]'
                     : 'text-zinc-300 hover:text-zinc-100'
@@ -1695,7 +1884,7 @@ export default function POSTerminalView({
               <button
                 type="button"
                 onClick={() => setOpsModalTab('tips')}
-                className={`flex-1 min-h-[44px] rounded-lg text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+                className={`flex-1 min-h-[42px] rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
                   opsModalTab === 'tips'
                     ? 'bg-[#D4AF37] text-[#0F1012]'
                     : 'text-zinc-300 hover:text-zinc-100'
@@ -1710,13 +1899,13 @@ export default function POSTerminalView({
                 <form onSubmit={handleAddPettyCash} className="bg-[#14161A] border border-white/10 rounded-2xl p-4 space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 block">
+                      <label className="text-xs font-medium text-zinc-300 block">
                         Kategori
                       </label>
                       <select
                         value={pettyCategory}
                         onChange={(e) => setPettyCategory(e.target.value as PettyCashCategory)}
-                        className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-100 focus:outline-none focus:border-[#D4AF37] cursor-pointer"
+                        className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-medium text-zinc-100 focus:outline-none focus:border-[#D4AF37] cursor-pointer"
                       >
                         <option value="Operasional">Operasional</option>
                         <option value="Kebersihan">Kebersihan</option>
@@ -1725,7 +1914,7 @@ export default function POSTerminalView({
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 block">
+                      <label className="text-xs font-medium text-zinc-300 block">
                         Nominal (Rp) *
                       </label>
                       <input
@@ -1735,13 +1924,13 @@ export default function POSTerminalView({
                         value={pettyAmount}
                         onChange={(e) => setPettyAmount(e.target.value)}
                         placeholder="Contoh: 25000"
-                        className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-bold text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
+                        className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs tabular-nums font-semibold text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 block">
+                    <label className="text-xs font-medium text-zinc-300 block">
                       Catatan Pengeluaran *
                     </label>
                     <input
@@ -1750,14 +1939,14 @@ export default function POSTerminalView({
                       value={pettyNote}
                       onChange={(e) => setPettyNote(e.target.value)}
                       placeholder="Contoh: Beli air galon / tisu barbershop..."
-                      className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
+                      className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-medium text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={!pettyAmount || parseFloat(pettyAmount) <= 0 || !pettyNote.trim()}
-                    className="w-full min-h-[48px] bg-[#D4AF37] text-[#0F1012] hover:bg-[#E5C158] font-bold uppercase tracking-wider text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+                    className="w-full min-h-[44px] bg-[#D4AF37] text-[#0F1012] hover:bg-[#E5C158] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
                   >
                     <Plus className="w-4 h-4" />
                     Simpan Kas Keluar
@@ -1765,8 +1954,8 @@ export default function POSTerminalView({
                 </form>
 
                 <div className="flex items-center justify-between px-1">
-                  <span className="text-xs font-bold text-zinc-300">Daftar Kas Keluar Hari Ini</span>
-                  <span className="text-xs font-extrabold font-mono text-[#D4AF37]">
+                  <span className="text-xs font-semibold text-zinc-300">Daftar Kas Keluar Hari Ini</span>
+                  <span className="text-xs font-bold tabular-nums text-[#D4AF37]">
                     Total: Rp {todayPettyCashTotal.toLocaleString('id-ID')}
                   </span>
                 </div>
@@ -1788,25 +1977,29 @@ export default function POSTerminalView({
                           className="bg-[#14161A] border border-white/10 rounded-xl p-3 flex items-center justify-between gap-3"
                         >
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="status-warning border text-[9px] font-bold px-2 py-0.5 rounded-full uppercase">
+                            <div className="flex items-center flex-wrap gap-1.5">
+                              <span className="bg-[#22252C] text-zinc-300 border border-white/10 text-[11px] font-medium px-2 py-0.5 rounded-full">
                                 {entry.category}
                               </span>
-                              <span className="text-[10px] font-mono text-zinc-400">{timeStr}</span>
+                              <span className="text-[11px] tabular-nums text-zinc-400">
+                                {timeStr} · Oleh: {entry.operatorName || 'Kasir'}
+                              </span>
                             </div>
-                            <p className="text-xs font-semibold text-zinc-100 truncate mt-1">{entry.note}</p>
+                            <p className="text-xs font-medium text-zinc-100 truncate mt-1">{entry.note}</p>
                           </div>
                           <div className="flex items-center gap-2 flex-shrink-0">
-                            <span className="text-xs font-bold font-mono text-zinc-100">
+                            <span className="text-xs font-bold tabular-nums text-zinc-100">
                               Rp {entry.amount.toLocaleString('id-ID')}
                             </span>
-                            <button
-                              onClick={() => handleDeletePettyCash(entry.id)}
-                              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl status-error border cursor-pointer"
-                              title="Hapus entri"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            {userRole === 'Owner/Manager' && (
+                              <button
+                                onClick={() => handleDeletePettyCash(entry.id)}
+                                className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-xl status-error border cursor-pointer"
+                                title="Hapus entri (khusus Owner/Manager)"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         </div>
                       );
@@ -1819,13 +2012,13 @@ export default function POSTerminalView({
                 <form onSubmit={handleAddCapsterTip} className="bg-[#14161A] border border-white/10 rounded-2xl p-4 space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 block">
+                      <label className="text-xs font-medium text-zinc-300 block">
                         Pilih Kapster
                       </label>
                       <select
                         value={tipCapsterName || activeCapsters[0]?.nama || 'Kapster'}
                         onChange={(e) => setTipCapsterName(e.target.value)}
-                        className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-100 focus:outline-none focus:border-[#D4AF37] cursor-pointer"
+                        className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-medium text-zinc-100 focus:outline-none focus:border-[#D4AF37] cursor-pointer"
                       >
                         {activeCapsters.length > 0 ? (
                           activeCapsters.map((c) => (
@@ -1839,7 +2032,7 @@ export default function POSTerminalView({
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 block">
+                      <label className="text-xs font-medium text-zinc-300 block">
                         Nominal Tip (Rp) *
                       </label>
                       <input
@@ -1849,13 +2042,13 @@ export default function POSTerminalView({
                         value={tipAmountInput}
                         onChange={(e) => setTipAmountInput(e.target.value)}
                         placeholder="Contoh: 20000"
-                        className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-bold text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
+                        className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs tabular-nums font-semibold text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-300 block">
+                    <label className="text-xs font-medium text-zinc-300 block">
                       Catatan (Opsional)
                     </label>
                     <input
@@ -1863,14 +2056,14 @@ export default function POSTerminalView({
                       value={tipNoteInput}
                       onChange={(e) => setTipNoteInput(e.target.value)}
                       placeholder="Contoh: Tip dari pelanggan..."
-                      className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
+                      className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs font-medium text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={!tipAmountInput || parseFloat(tipAmountInput) <= 0}
-                    className="w-full min-h-[48px] bg-[#D4AF37] text-[#0F1012] hover:bg-[#E5C158] font-bold uppercase tracking-wider text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+                    className="w-full min-h-[44px] bg-[#D4AF37] text-[#0F1012] hover:bg-[#E5C158] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
                   >
                     <Plus className="w-4 h-4" />
                     Simpan Tip Kapster
@@ -1878,8 +2071,8 @@ export default function POSTerminalView({
                 </form>
 
                 <div className="flex items-center justify-between px-1">
-                  <span className="text-xs font-bold text-zinc-300">Daftar Tip Kapster Hari Ini</span>
-                  <span className="text-xs font-extrabold font-mono text-[#D4AF37]">
+                  <span className="text-xs font-semibold text-zinc-300">Daftar Tip Kapster Hari Ini</span>
+                  <span className="text-xs font-bold tabular-nums text-[#D4AF37]">
                     Total: Rp {todayTipsTotal.toLocaleString('id-ID')}
                   </span>
                 </div>
@@ -1902,18 +2095,29 @@ export default function POSTerminalView({
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <span className="status-success border text-[9px] font-bold px-2 py-0.5 rounded-full uppercase">
+                              <span className="status-success border text-[11px] font-medium px-2 py-0.5 rounded-full">
                                 {entry.capsterName}
                               </span>
-                              <span className="text-[10px] font-mono text-zinc-400">{timeStr}</span>
+                              <span className="text-[11px] tabular-nums text-zinc-400">{timeStr}</span>
                             </div>
                             {entry.note && (
-                              <p className="text-xs font-semibold text-zinc-200 truncate mt-1">{entry.note}</p>
+                              <p className="text-xs font-medium text-zinc-200 truncate mt-1">{entry.note}</p>
                             )}
                           </div>
-                          <span className="text-xs font-bold font-mono text-[#D4AF37] flex-shrink-0">
-                            Rp {entry.amount.toLocaleString('id-ID')}
-                          </span>
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            <span className="text-xs font-bold tabular-nums text-[#D4AF37]">
+                              Rp {entry.amount.toLocaleString('id-ID')}
+                            </span>
+                            {userRole === 'Owner/Manager' && (
+                              <button
+                                onClick={() => handleDeleteCapsterTip(entry.id)}
+                                className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-xl status-error border cursor-pointer"
+                                title="Hapus tip (khusus Owner/Manager)"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
                         </div>
                       );
                     })

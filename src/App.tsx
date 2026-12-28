@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   CloudOff, 
   RefreshCw, 
@@ -27,7 +27,8 @@ import {
   Smartphone,
   Sun,
   Moon,
-  ListOrdered
+  ListOrdered,
+  X
 } from 'lucide-react';
 
 import Sidebar from './components/Sidebar';
@@ -36,10 +37,22 @@ import LoginView from './components/LoginView';
 import UpdateNotificationBanner from './components/UpdateNotificationBanner';
 
 import { lazy, Suspense } from 'react';
-import { DashboardSkeleton, CustomerDBSkeleton } from './components/Skeletons';
+import { motion, AnimatePresence } from 'motion/react';
+import {
+  AppShellSkeleton,
+  DashboardSkeleton,
+  QueueSkeleton,
+  TransactionHistorySkeleton,
+  CustomerDBSkeleton,
+  ServiceCatalogSkeleton,
+  AppointmentsSkeleton,
+  UserManagementSkeleton,
+  QueueInspectorSkeleton,
+} from './components/Skeletons';
 
 const DashboardView = lazy(() => import('./components/DashboardView'));
 const QueueView = lazy(() => import('./components/QueueView'));
+const TransactionHistoryView = lazy(() => import('./components/TransactionHistoryView'));
 const CustomerDBView = lazy(() => import('./components/CustomerDBView'));
 const ServiceCatalogView = lazy(() => import('./components/ServiceCatalogView'));
 const AppointmentsView = lazy(() => import('./components/AppointmentsView'));
@@ -74,6 +87,7 @@ import { getQueueCount, safeAddToQueue, getOfflineSalesAggregate, bootstrapPubli
 import { runCustomerIdRecovery, hasInvalidCustomerIds } from './utils/recoveryMigration';
 import { runIntegrityCheck } from './utils/integrityChecker';
 import { runAllAnomalyChecks, startOfflineTracking } from './utils/anomalyDetector';
+import { getTodayPettyCashTotal, fetchTodayPettyCashFromCloud, fetchTodayTipsFromCloud, BARBERSHOP_OPS_EVENT } from './utils/barbershopOps';
 
 // Strict Transformer: Mencegah undefined/null dari tabel services DB ke UI
 const mapServiceToTreatment = (service: any): Treatment => ({
@@ -126,6 +140,10 @@ export default function App() {
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSidebarDrawerOpen, setIsSidebarDrawerOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(
+    typeof window !== 'undefined' ? window.innerWidth <= 1024 : false
+  );
+  const [isScrolled, setIsScrolled] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('noircut_theme');
@@ -150,8 +168,15 @@ export default function App() {
   };
 
   useEffect(() => {
+    let wasTabletOrSmaller = typeof window !== 'undefined' ? window.innerWidth <= 1024 : false;
     const handleResize = () => {
-      setIsMobile(window.innerWidth < 768);
+      const width = window.innerWidth;
+      setIsMobile(width < 768);
+      const isTabletOrSmaller = width <= 1024;
+      if (isTabletOrSmaller !== wasTabletOrSmaller) {
+        setIsSidebarCollapsed(isTabletOrSmaller);
+        wasTabletOrSmaller = isTabletOrSmaller;
+      }
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
@@ -219,10 +244,61 @@ export default function App() {
     }
   };
 
-  const [notificationsCount, setNotificationsCount] = useState(1);
-  const [notifications, setNotifications] = useState<string[]>([
-    'Selamat datang kembali di Noir Cut Barbershop — Sistem Kasir Siap Digunakan.'
+  const [notifications, setNotifications] = useState<Array<{ id: string; message: string; read: boolean; createdAt: string }>>([
+    {
+      id: 'welcome-notif',
+      message: 'Selamat datang kembali di Noir Cut Barbershop! Sistem Kasir Siap Digunakan.',
+      read: false,
+      createdAt: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+    },
   ]);
+  const notificationsCount = notifications.filter((n) => !n.read).length;
+
+  const pushNotification = (message: string) => {
+    setNotifications((prev) => [
+      {
+        id: crypto.randomUUID(),
+        message,
+        read: false,
+        createdAt: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+      },
+      ...prev,
+    ]);
+  };
+
+  const markNotificationRead = (id: string) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+  };
+
+  const markAllNotificationsRead = () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  };
+
+  const removeNotification = (id: string) => {
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+  };
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const notificationsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isNotificationsOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (notificationsRef.current && !notificationsRef.current.contains(e.target as Node)) {
+        setIsNotificationsOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsNotificationsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isNotificationsOpen]);
 
   // Network connection state reading from native browser API
   const [isOnline, setIsOnline] = useState(typeof window !== 'undefined' ? navigator.onLine : true);
@@ -235,8 +311,11 @@ export default function App() {
 
   const [posDraft, setPosDraft] = useState<{
     customerId: string;
-    treatmentId: string;
-    appointmentId: string;
+    customerName?: string;
+    treatmentId?: string;
+    capsterId?: string;
+    capsterName?: string;
+    appointmentId?: string;
   } | null>(null);
 
   // Decoupled states using IndexedDB caches
@@ -515,7 +594,33 @@ export default function App() {
   const averageTicketSize = useMemo(() => selectAverageTicketSize(totalSalesToday, successTransactionsCount), [totalSalesToday, successTransactionsCount]);
   const paymentMethodSplits = useMemo(() => selectPaymentMethodSplits(onlineSalesData.rawTxs, offlineQueue), [onlineSalesData.rawTxs, offlineQueue]);
   const membershipTierCounts = useMemo(() => selectMembershipTierCounts(customers), [customers]);
-  const shiftSummary = useMemo(() => selectShiftSummary(activeShift, onlineSalesData.rawTxs, offlineQueue), [activeShift, onlineSalesData.rawTxs, offlineQueue]);
+  const [todayPettyCashTotal, setTodayPettyCashTotal] = useState(() => getTodayPettyCashTotal());
+
+  useEffect(() => {
+    const syncPettyCash = () => setTodayPettyCashTotal(getTodayPettyCashTotal());
+    window.addEventListener(BARBERSHOP_OPS_EVENT, syncPettyCash);
+    window.addEventListener('storage', syncPettyCash);
+    if (isAuthReady && isOnline) {
+      fetchTodayPettyCashFromCloud().then(() => {
+        setTodayPettyCashTotal(getTodayPettyCashTotal());
+      });
+      fetchTodayTipsFromCloud();
+    }
+    return () => {
+      window.removeEventListener(BARBERSHOP_OPS_EVENT, syncPettyCash);
+      window.removeEventListener('storage', syncPettyCash);
+    };
+  }, [isAuthReady, isOnline]);
+
+  const shiftPettyCashTotal = useMemo(
+    () => (activeShift?.id ? getTodayPettyCashTotal(activeShift.id) : 0),
+    [activeShift?.id, todayPettyCashTotal]
+  );
+
+  const shiftSummary = useMemo(
+    () => selectShiftSummary(activeShift, onlineSalesData.rawTxs, offlineQueue, shiftPettyCashTotal),
+    [activeShift, onlineSalesData.rawTxs, offlineQueue, shiftPettyCashTotal]
+  );
   const capsterCommissions = useMemo(() => selectCapsterCommissions(onlineSalesData.rawTxs, offlineQueue, therapists), [onlineSalesData.rawTxs, offlineQueue, therapists]);
   const bookingStats = useMemo(() => selectBookingStatistics(appointments), [appointments]);
   const systemDiagnostics = useMemo(() => selectSystemDiagnostics(userRole, systemSnapshot, clockDrift, integrityReport), [userRole, systemSnapshot, clockDrift, integrityReport]);
@@ -852,8 +957,7 @@ export default function App() {
           await tx.done;
 
           setServices(prev => [...prev, newSvc[0]]);
-          setNotifications(prev => [`Layanan baru "${treatment.nama_layanan}" disinkronkan ke Supabase.`, ...prev]);
-          setNotificationsCount(n => n + 1);
+          pushNotification(`Layanan baru "${treatment.nama_layanan}" disinkronkan ke Supabase.`);
           return;
         }
       } catch (err: any) {
@@ -874,8 +978,7 @@ export default function App() {
         // Masukkan data lokal temporer dengan flag pending ke UI
         setServices(prev => [...prev, { ...payload, isPending: true }]);
         
-        setNotifications(prev => [`Layanan baru "${treatment.nama_layanan}" disimpan secara lokal (offline queue).`, ...prev]);
-        setNotificationsCount(n => n + 1);
+        pushNotification(`Layanan baru "${treatment.nama_layanan}" disimpan secara lokal (offline queue).`);
       } catch (err: any) {
         console.error("Failed to save offline service:", err);
         throw err;
@@ -897,8 +1000,7 @@ export default function App() {
           await tx.done;
 
           setServices(prev => prev.filter(s => s.id !== id));
-          setNotifications(prev => [`Layanan berhasil dinonaktifkan di Supabase.`, ...prev]);
-          setNotificationsCount(n => n + 1);
+          pushNotification(`Layanan berhasil dinonaktifkan di Supabase.`);
           return;
         }
       } catch (err) {
@@ -914,8 +1016,7 @@ export default function App() {
       await tx.done;
 
       setServices(prev => prev.filter(s => s.id !== id));
-      setNotifications(prev => [`Layanan dinonaktifkan secara lokal.`, ...prev]);
-      setNotificationsCount(n => n + 1);
+      pushNotification(`Layanan dinonaktifkan secara lokal.`);
     } catch (err) {
       console.error("Failed to delete local service:", err);
     }
@@ -923,8 +1024,7 @@ export default function App() {
 
   const handleAddCustomer = async (customer: Customer) => {
     setCustomers(prev => [...prev, customer]);
-    setNotifications(prev => [`Pelanggan baru "${customer.name}" terdaftar secara lokal.`, ...prev]);
-    setNotificationsCount(n => n + 1);
+    pushNotification(`Pelanggan baru "${customer.name}" terdaftar secara lokal.`);
 
     console.log('[SYNC-TRACE][1] handleAddCustomer fired.', {
       id: customer.id,
@@ -964,8 +1064,7 @@ export default function App() {
     setCustomers(prev =>
       prev.map(c => (c.id === customer.id ? customer : c))
     );
-    setNotifications(prev => [`Perubahan data pelanggan "${customer.name}" disimpan secara lokal.`, ...prev]);
-    setNotificationsCount(n => n + 1);
+    pushNotification(`Perubahan data pelanggan "${customer.name}" disimpan secara lokal.`);
 
     console.log('[SYNC-TRACE] handleEditCustomer fired.', {
       id: customer.id,
@@ -1021,8 +1120,7 @@ export default function App() {
 
       // Update state
       setCustomers(prev => prev.filter(c => c.id !== id));
-      setNotifications(prev => [`Pelanggan berhasil dihapus.`, ...prev]);
-      setNotificationsCount(n => n + 1);
+      pushNotification(`Pelanggan berhasil dihapus.`);
 
       // 3. Process remote deletion or queue it
       if (isOnline) {
@@ -1118,8 +1216,7 @@ export default function App() {
       await loadQueueCounts();
 
       // 4. Notify system
-      setNotifications(prev => [`Jadwal booking baru untuk "${app.patientName}" berhasil disimpan secara lokal (offline queue).`, ...prev]);
-      setNotificationsCount(n => n + 1);
+      pushNotification(`Jadwal booking baru untuk "${app.patientName}" berhasil disimpan secara lokal (offline queue).`);
 
       // 5. If online, trigger sync
       if (isOnline) {
@@ -1140,11 +1237,9 @@ export default function App() {
       if (updatedCustomersList) {
         setCustomers(updatedCustomersList);
       }
-      setNotifications(prev => [`Transaksi senilai Rp ${grandTotal.toLocaleString('id-ID')} disinkronkan ke Supabase.`, ...prev]);
-      setNotificationsCount(n => n + 1);
+      pushNotification(`Transaksi senilai Rp ${grandTotal.toLocaleString('id-ID')} disinkronkan ke Supabase.`);
     } else {
-      setNotifications(prev => [`Transaksi baru tersimpan offline di antrean lokal (AES-GCM terenkripsi).`, ...prev]);
-      setNotificationsCount(n => n + 1);
+      pushNotification(`Transaksi baru tersimpan offline di antrean lokal (AES-GCM terenkripsi).`);
     }
 
     // If checkout is linked to an appointment, mark appointment as Done
@@ -1155,8 +1250,7 @@ export default function App() {
       } else {
         setAppointments(prev => prev.map(a => a.id === appointmentId ? { ...a, status: 'Done' } : a));
       }
-      setNotifications(prev => [`Booking #${appointmentId.substring(0, 8)} lunas & diset 'Done'!`, ...prev]);
-      setNotificationsCount(n => n + 1);
+      pushNotification(`Booking #${appointmentId.substring(0, 8)} lunas & diset 'Done'!`);
     }
   };
 
@@ -1179,8 +1273,7 @@ export default function App() {
       await safeAddToQueue({ type: 'CREATE_THERAPIST', payload });
       await loadQueueCounts();
 
-      setNotifications(prev => [`Kapster baru "${therapist.nama}" didaftarkan secara lokal.`, ...prev]);
-      setNotificationsCount(n => n + 1);
+      pushNotification(`Kapster baru "${therapist.nama}" didaftarkan secara lokal.`);
 
       if (isOnline) {
         triggerManualSync();
@@ -1210,8 +1303,7 @@ export default function App() {
       await safeAddToQueue({ type: 'UPDATE_THERAPIST', payload: { id, ...updates } });
       await loadQueueCounts();
 
-      setNotifications(prev => [`Data kapster "${updated.nama}" diperbarui secara lokal.`, ...prev]);
-      setNotificationsCount(n => n + 1);
+      pushNotification(`Data kapster "${updated.nama}" diperbarui secara lokal.`);
 
       if (isOnline) {
         triggerManualSync();
@@ -1236,19 +1328,16 @@ export default function App() {
     setCurrentTab('pos');
 
     // Notify kasir
-    setNotifications(prev => [
-      `Booking ${app.patientName} dipindahkan ke POS Terminal (Status: In Progress). Silakan selesaikan pembayaran.`,
-      ...prev
-    ]);
-    setNotificationsCount(n => n + 1);
+    pushNotification(
+      `Booking ${app.patientName} dipindahkan ke POS Terminal (Status: In Progress). Silakan selesaikan pembayaran.`
+    );
   };
 
   const handleCancelAppointment = async (appId: string) => {
     const app = appointments.find(a => a.id === appId);
     if (!app) return;
     await updateAppointmentStatus(app, 'Cancelled');
-    setNotifications(prev => [`Reservasi booking berhasil dibatalkan.`, ...prev]);
-    setNotificationsCount(n => n + 1);
+    pushNotification(`Reservasi booking berhasil dibatalkan.`);
   };
 
   const handleLogout = () => {
@@ -1266,6 +1355,7 @@ export default function App() {
       case 'dashboard': return 'Dashboard';
       case 'pos': return 'POS Terminal';
       case 'queue': return 'Antrean Walk-in';
+      case 'history': return 'Riwayat Transaksi';
       case 'customers': return 'Basis Data Pelanggan';
       case 'catalog': return 'Katalog Layanan';
       case 'appointments': return 'Jadwal Janji Temu';
@@ -1276,7 +1366,7 @@ export default function App() {
   };
 
   if (isCheckingAuth) {
-    return <div className="min-h-screen flex items-center justify-center bg-background text-primary font-bold">Verifikasi Sesi Login...</div>;
+    return <AppShellSkeleton />;
   }
 
   if (!isLoggedIn) {
@@ -1307,10 +1397,12 @@ export default function App() {
         currentUser={currentUser}
         isDrawerOpen={isSidebarDrawerOpen}
         onCloseDrawer={() => setIsSidebarDrawerOpen(false)}
+        isCollapsed={isSidebarCollapsed}
+        onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
       />
 
       {/* Main Content Workspace viewport */}
-      <main className={`${isMobile ? 'pb-20' : ''} min-[1025px]:ml-[260px] flex-1 flex flex-col h-screen bg-[#0F1012] relative z-0`}>
+      <main className={`${isMobile ? 'pb-20' : ''} ${isSidebarCollapsed ? 'md:ml-[76px]' : 'md:ml-[260px]'} transition-[margin] duration-200 flex-1 min-w-0 flex flex-col h-screen bg-[#0F1012] relative z-0`}>
         
         {hardFailure && (
           <div className="bg-rose-700 text-white font-semibold text-xs px-10 py-3 flex items-center justify-between shadow-md select-none z-20">
@@ -1390,95 +1482,211 @@ export default function App() {
           </div>
         )}
 
-        {/* Unified Elegant TopNavBar Header */}
-        <header className="bg-[#181A1F] border-b border-white/10 flex justify-between items-center px-4 sm:px-8 h-16 w-full flex-shrink-0 z-10 transition-all shadow-[0_4px_20px_rgba(0,0,0,0.35)]">
-          <div className="flex items-center gap-3 sm:gap-4">
-            <button
-              onClick={() => setIsSidebarDrawerOpen(true)}
-              className="min-[1025px]:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-zinc-800/80 border border-white/10 text-zinc-200 hover:text-[#D4AF37] hover:border-[#D4AF37]/40 transition-colors cursor-pointer"
-              aria-label="Buka Menu Navigasi"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            <span className="text-xs font-bold uppercase tracking-widest text-[#D4AF37] select-none font-mono">Noir Cut</span>
-            <div className="h-4 w-[1px] bg-white/10 hidden sm:block" />
-            <span className="text-xs font-semibold text-zinc-300 uppercase tracking-wider font-mono hidden sm:inline">{getTabTitle()}</span>
-          </div>
-
-          <div className="flex items-center gap-3 sm:gap-4">
-            
-            {/* Interactive Network status Simulation tool removed */}
-
-            {/* Dynamic Status Display alert */}
-            {isOnline ? (
-              <div className="status-success font-bold text-[11px] px-3 py-1.5 rounded-full flex items-center gap-1.5 border select-none anim-fade-in font-mono">
-                <CheckCircle className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Supabase Connected</span>
-                <span className="sm:hidden">Online</span>
-              </div>
-            ) : (
-              <div className="status-error font-semibold text-[11px] px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm border select-none anim-pulse font-mono">
-                <CloudOff className="w-3.5 h-3.5" />
-                <span>{pendingSyncCount} Antrean Offline</span>
-              </div>
-            )}
-
-            {/* User Session Badge — menampilkan nama & role dari Supabase Auth JWT */}
-            <div className="hidden sm:flex items-center gap-2 bg-[#22252C] px-3 py-1.5 rounded-xl border border-white/10">
-              <User className="w-3.5 h-3.5 text-[#D4AF37] flex-shrink-0" />
-              <div className="flex flex-col leading-none">
-                <span className="text-[11px] font-bold text-zinc-100 truncate max-w-[120px]">
-                  {currentUser.nama_lengkap || currentUser.email}
-                </span>
-                <span className="text-[10px] font-semibold text-zinc-400 font-mono uppercase tracking-wider">
-                  {userRole === 'Terapis' ? 'Kapster' : userRole}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 border-l border-white/10 pl-3 sm:pl-4">
+        {/* Floating Rounded TopNavBar */}
+        <div className="px-4 sm:px-6 lg:px-8 pt-3 pb-1 flex-shrink-0 z-10 max-w-[1400px] mx-auto w-full">
+          <header
+            className={`bg-[#181A1F] border border-white/10 rounded-2xl flex justify-between items-center px-4 sm:px-5 h-14 w-full transition-shadow duration-200 ${
+              isScrolled ? 'shadow-sm' : 'shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
+            }`}
+          >
+            <div className="flex items-center gap-3 min-w-0">
               <button
-                onClick={toggleTheme}
-                className="min-w-[40px] min-h-[40px] flex items-center justify-center text-zinc-200 hover:text-[#D4AF37] transition-colors hover:bg-white/5 rounded-xl border border-white/10 cursor-pointer"
-                title={theme === 'dark' ? 'Beralih ke Light Mode' : 'Beralih ke Dark Mode'}
-                aria-label="Toggle Dark atau Light Mode"
+                onClick={() => setIsSidebarDrawerOpen(true)}
+                className="md:hidden min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-zinc-800/80 border border-white/10 text-zinc-200 hover:text-[#D4AF37] hover:border-[#D4AF37]/40 transition-colors cursor-pointer"
+                aria-label="Buka Menu Navigasi"
               >
-                {theme === 'dark' ? <Sun className="w-4 h-4 text-[#D4AF37]" /> : <Moon className="w-4 h-4 text-[#B88E1A]" />}
+                <Menu className="w-5 h-5" />
               </button>
-              <button 
-                onClick={() => setNotificationsCount(0)}
-                className="min-w-[40px] min-h-[40px] flex items-center justify-center text-zinc-300 hover:text-[#D4AF37] transition-colors hover:bg-white/5 rounded-xl relative cursor-pointer"
-                title="Notifications Log"
-              >
-                <Bell className="w-4 h-4" />
-                {notificationsCount > 0 && (
-                  <span className="absolute top-2 right-2 w-2 h-2 bg-[#D4AF37] rounded-full" />
-                )}
-              </button>
+              <span className="text-sm font-bold text-[#D4AF37] select-none tracking-tight flex-shrink-0">Noir Cut</span>
+              <div className="h-4 w-px bg-[var(--nc-border)] hidden sm:block flex-shrink-0" />
+              <div className="hidden sm:flex items-center overflow-hidden">
+                <AnimatePresence mode="wait">
+                  <motion.span
+                    key={currentTab}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.16, ease: 'easeOut' }}
+                    className="text-sm font-medium text-zinc-300 truncate"
+                  >
+                    {getTabTitle()}
+                  </motion.span>
+                </AnimatePresence>
+              </div>
             </div>
-          </div>
-        </header>
+
+            <div className="flex items-center gap-2.5 sm:gap-3 flex-shrink-0">
+              {/* Compact Connection Status */}
+              {isOnline ? (
+                <div className="status-success font-medium text-xs px-2.5 py-1 rounded-full flex items-center gap-1.5 border select-none">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0" />
+                  <span className="hidden sm:inline">Terhubung</span>
+                  <span className="sm:hidden">Online</span>
+                </div>
+              ) : (
+                <div className="status-error font-medium text-xs px-2.5 py-1 rounded-full flex items-center gap-1.5 border select-none">
+                  <CloudOff className="w-3.5 h-3.5" />
+                  <span className="tabular-nums">{pendingSyncCount} Antrean Offline</span>
+                </div>
+              )}
+
+              <div className="flex items-center gap-1 border-l border-white/10 pl-2.5 sm:pl-3">
+                <button
+                  onClick={toggleTheme}
+                  className="min-w-[38px] min-h-[38px] flex items-center justify-center text-zinc-200 hover:text-[#D4AF37] transition-colors hover:bg-white/5 rounded-xl border border-white/10 cursor-pointer"
+                  title={theme === 'dark' ? 'Beralih ke Light Mode' : 'Beralih ke Dark Mode'}
+                  aria-label="Toggle Dark atau Light Mode"
+                >
+                  {theme === 'dark' ? <Sun className="w-4 h-4 text-[#D4AF37]" /> : <Moon className="w-4 h-4 text-[#B88E1A]" />}
+                </button>
+                <div ref={notificationsRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setIsNotificationsOpen((prev) => !prev)}
+                    aria-expanded={isNotificationsOpen}
+                    aria-haspopup="dialog"
+                    className={`min-w-[38px] min-h-[38px] flex items-center justify-center transition-colors rounded-xl relative cursor-pointer ${
+                      isNotificationsOpen
+                        ? 'text-[#D4AF37] bg-white/10 border border-[#D4AF37]/40'
+                        : 'text-zinc-300 hover:text-[#D4AF37] hover:bg-white/5 border border-transparent'
+                    }`}
+                    title="Notifikasi Sistem"
+                    aria-label="Notifikasi Sistem"
+                  >
+                    <Bell className="w-4 h-4" />
+                    {notificationsCount > 0 && (
+                      <span className="absolute top-2 right-2 w-2 h-2 bg-[#D4AF37] rounded-full" />
+                    )}
+                  </button>
+
+                  {isNotificationsOpen && (
+                    <div
+                      role="dialog"
+                      aria-label="Daftar Notifikasi Sistem"
+                      className="absolute right-0 top-full mt-2 w-[320px] sm:w-[360px] max-w-[calc(100vw-2rem)] bg-[#181A1F] border border-white/10 rounded-2xl shadow-sm p-3 z-40 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-zinc-100">Notifikasi</span>
+                          {notificationsCount > 0 && (
+                            <span className="text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded-md bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/30">
+                              {notificationsCount} baru
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {notificationsCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={markAllNotificationsRead}
+                              className="text-[11px] font-medium text-[#D4AF37] hover:underline cursor-pointer"
+                            >
+                              Tandai semua dibaca
+                            </button>
+                          )}
+                          {notifications.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setNotifications([])}
+                              className="text-[11px] font-medium text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                            >
+                              Bersihkan
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {notifications.length === 0 ? (
+                        <div className="py-6 text-center text-xs text-zinc-400">
+                          Belum ada notifikasi.
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5 max-h-[280px] overflow-y-auto pr-0.5">
+                          {notifications.map((notif) => (
+                            <div
+                              key={notif.id}
+                              onClick={() => markNotificationRead(notif.id)}
+                              role="button"
+                              tabIndex={0}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  markNotificationRead(notif.id);
+                                }
+                              }}
+                              className={`rounded-xl px-3 py-2.5 border transition-colors cursor-pointer flex items-start justify-between gap-2.5 ${
+                                notif.read
+                                  ? 'bg-[var(--nc-bg)] border-white/10 text-zinc-400'
+                                  : 'bg-[#14161A] border-[#D4AF37]/30 text-zinc-100 hover:border-[#D4AF37]/50'
+                              }`}
+                            >
+                              <div className="flex items-start gap-2 min-w-0 flex-1">
+                                <span
+                                  className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${
+                                    notif.read ? 'bg-zinc-500/40' : 'bg-[#D4AF37]'
+                                  }`}
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <p className={`text-xs leading-relaxed ${notif.read ? 'font-normal' : 'font-medium'}`}>
+                                    {notif.message}
+                                  </p>
+                                  <span className="text-[10px] text-zinc-400 tabular-nums mt-0.5 block">
+                                    {notif.createdAt} {notif.read ? '· Dibaca' : '· Belum dibaca'}
+                                  </span>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  removeNotification(notif.id);
+                                }}
+                                aria-label="Hapus notifikasi ini"
+                                title="Hapus notifikasi ini"
+                                className="p-1 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/10 transition-colors flex-shrink-0 cursor-pointer"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </header>
+        </div>
 
         {/* Dynamic Inner Tab Viewport Router block */}
-        <div className="flex-grow p-4 sm:p-6 lg:p-8 overflow-y-auto max-w-[1400px] mx-auto w-full pb-16">
+        <div
+          onScroll={(e) => setIsScrolled(e.currentTarget.scrollTop > 8)}
+          className="flex-grow px-4 sm:px-6 lg:px-8 pt-3 pb-16 overflow-y-auto max-w-[1400px] mx-auto w-full"
+        >
           
-          {/* Notifications Panel overlay when new messages arrive */}
-          {notificationsCount > 0 && (
-            <div className="mb-6 bg-[#181A1F] border border-white/10 border-l-4 border-l-[#D4AF37] rounded-r-xl p-4 shadow-md anim-fade-in space-y-1">
-              <div className="flex justify-between items-center pb-1">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#D4AF37] flex items-center gap-1">
-                  <Bell className="w-3.5 h-3.5" />
-                  Notifikasi Sistem Terkini
-                </span>
-                <button onClick={() => setNotificationsCount(0)} className="text-[10px] text-zinc-400 hover:text-zinc-200 hover:underline font-bold cursor-pointer">
-                  Sembunyikan
+          {/* Compact Notification Strip */}
+          {(() => {
+            const latestUnread = notifications.find((n) => !n.read);
+            if (!latestUnread) return null;
+            return (
+              <div className="mb-4 bg-[#181A1F] border border-white/10 border-l-2 border-l-[#D4AF37] rounded-xl px-4 py-2.5 flex items-center justify-between gap-4 anim-fade-in">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Bell className="w-3.5 h-3.5 text-[#D4AF37] flex-shrink-0" />
+                  <p className="text-xs text-zinc-300 truncate">
+                    {latestUnread.message}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => markNotificationRead(latestUnread.id)}
+                  className="text-xs text-zinc-400 hover:text-zinc-200 font-medium flex-shrink-0 cursor-pointer"
+                >
+                  Tutup
                 </button>
               </div>
-              {notifications.slice(0, 2).map((notif, index) => (
-                <p key={index} className="text-sm font-normal text-zinc-300">{notif}</p>
-              ))}
-            </div>
-          )}
+            );
+          })()}
 
           {currentTab === 'dashboard' && (
             userRole !== 'Terapis' ? (
@@ -1535,6 +1743,7 @@ export default function App() {
                 isAuthReady={isAuthReady}
                 offlineQueue={offlineQueue}
                 therapists={therapists}
+                userRole={userRole}
               />
             ) : (
               <div className="bg-[#181A1F] border border-white/10 rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
@@ -1552,19 +1761,62 @@ export default function App() {
           )}
  
           {currentTab === 'queue' && (
-            <Suspense fallback={
-              <div className="bg-[#181A1F] border border-white/10 rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
-                <div className="w-8 h-8 border-4 border-[#D4AF37] border-t-transparent rounded-full animate-spin mx-auto" />
-                <p className="text-xs text-zinc-300 font-semibold">Memuat Papan Antrean...</p>
-              </div>
-            }>
+            <Suspense fallback={<QueueSkeleton />}>
               <QueueView
                 treatments={treatments}
                 therapists={therapists}
+                customers={customers}
                 userRole={userRole}
-                onGoToPOS={() => handleTabChange('pos')}
+                onGoToPOS={(item) => {
+                  if (item) {
+                    const matchedService = item.serviceName
+                      ? treatments.find(
+                          (t) => t.nama_layanan.toLowerCase() === item.serviceName!.toLowerCase()
+                        )
+                      : undefined;
+                    const matchedTherapist = item.capsterName
+                      ? therapists.find(
+                          (th) => th.nama.toLowerCase() === item.capsterName!.toLowerCase()
+                        )
+                      : undefined;
+                    setPosDraft({
+                      customerId: item.customerId || '00000000-0000-0000-0000-000000000000',
+                      customerName: item.customerId ? undefined : item.customerName,
+                      treatmentId: matchedService?.id,
+                      capsterId: matchedTherapist?.id,
+                      capsterName: matchedTherapist?.nama || item.capsterName,
+                    });
+                    pushNotification(
+                      `Antrean ${item.queueNumber} (${item.customerName}) dipindahkan ke Terminal POS.`
+                    );
+                  }
+                  handleTabChange('pos');
+                }}
               />
             </Suspense>
+          )}
+
+          {currentTab === 'history' && (
+            userRole !== 'Terapis' ? (
+              <Suspense fallback={<TransactionHistorySkeleton />}>
+                <TransactionHistoryView
+                  treatments={treatments}
+                  therapists={therapists}
+                  offlineQueue={offlineQueue}
+                  isOnline={isOnline}
+                  userRole={userRole}
+                  currentUser={currentUser}
+                />
+              </Suspense>
+            ) : (
+              <div className="bg-[#181A1F] border border-white/10 rounded-2xl p-8 text-center space-y-4 max-w-lg mx-auto">
+                <Lock className="w-12 h-12 text-[#D4AF37] mx-auto" />
+                <h3 className="text-base font-semibold text-zinc-100">Akses Riwayat Dibatasi</h3>
+                <p className="text-sm text-zinc-300 leading-relaxed font-normal">
+                  Halaman riwayat transaksi hanya tersedia untuk Owner/Manager dan Kasir.
+                </p>
+              </div>
+            )
           )}
 
           {currentTab === 'customers' && (
@@ -1580,12 +1832,7 @@ export default function App() {
           )}
  
           {currentTab === 'catalog' && (
-            <Suspense fallback={
-              <div className="bg-white border border-[#F2C6CE] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
-                <div className="w-8 h-8 border-4 border-[#D98897] border-t-transparent rounded-full animate-spin mx-auto" />
-                <p className="text-xs text-on-surface-variant font-semibold">Memuat Layanan...</p>
-              </div>
-            }>
+            <Suspense fallback={<ServiceCatalogSkeleton />}>
               <ServiceCatalogView 
                 treatments={treatments} 
                 onAddTreatment={handleAddTreatment} 
@@ -1596,12 +1843,7 @@ export default function App() {
           )}
  
           {currentTab === 'appointments' && (
-            <Suspense fallback={
-              <div className="bg-white border border-[#F2C6CE] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
-                <div className="w-8 h-8 border-4 border-[#D98897] border-t-transparent rounded-full animate-spin mx-auto" />
-                <p className="text-xs text-on-surface-variant font-semibold">Memuat Jadwal Booking...</p>
-              </div>
-            }>
+            <Suspense fallback={<AppointmentsSkeleton />}>
               <AppointmentsView 
                 appointments={appointments} 
                 customers={customers}
@@ -1617,12 +1859,7 @@ export default function App() {
  
           {currentTab === 'users' && (
             userRole === 'Owner/Manager' ? (
-              <Suspense fallback={
-                <div className="bg-white border border-[#F2C6CE] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
-                  <div className="w-8 h-8 border-4 border-[#D98897] border-t-transparent rounded-full animate-spin mx-auto" />
-                  <p className="text-xs text-on-surface-variant font-semibold">Memuat Manajemen Staf...</p>
-                </div>
-              }>
+              <Suspense fallback={<UserManagementSkeleton />}>
                 <UserManagementView 
                   therapists={therapists}
                   onAddTherapist={handleAddTherapist}
@@ -1644,35 +1881,35 @@ export default function App() {
           {currentTab === 'settings' && (
             <div className="space-y-6 w-full anim-fade-in" id="settings-tab">
               <div className="border-b border-white/10 pb-4">
-                <h2 className="text-xl font-bold text-zinc-100 font-display flex items-center gap-2">
+                <h2 className="text-xl font-bold text-zinc-100 flex items-center gap-2">
                   <Sliders className="w-5 h-5 text-[#D4AF37]" />
-                  System Settings
+                  Pengaturan &amp; Sinkronisasi
                 </h2>
-                <p className="text-xs font-medium text-zinc-400 mt-1">Configure offline preferences, view local IndexedDB queues, and inspect Supabase trigger configurations.</p>
+                <p className="text-xs font-medium text-zinc-400 mt-1">Atur preferensi offline, pantau antrean IndexedDB lokal, dan status sinkronisasi Supabase.</p>
               </div>
 
               {/* Network, Role and General System state card */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 
-                <div className="bg-[#181A1F] border border-white/10 rounded-xl p-6 shadow-md space-y-4">
+                <div className="bg-[#181A1F] border border-white/10 rounded-2xl p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-4">
                   <h3 className="text-sm font-semibold text-zinc-100">Status Sinkronisasi Lokal</h3>
                   
-                  <div className="flex justify-between items-center p-3 bg-[#22252C] rounded-lg border border-white/10">
-                    <span className="text-xs font-semibold text-zinc-300">Status Jaringan:</span>
-                    <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${isOnline ? 'status-success' : 'status-error'}`}>
-                      {isOnline ? 'ONLINE (Direct)' : 'OFFLINE (Queued)'}
+                  <div className="flex justify-between items-center p-3 bg-[#22252C] rounded-xl border border-white/10">
+                    <span className="text-xs font-medium text-zinc-300">Status Jaringan</span>
+                    <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${isOnline ? 'status-success' : 'status-error'}`}>
+                      {isOnline ? 'Online (Langsung)' : 'Offline (Mengantre)'}
                     </span>
                   </div>
 
-                  <div className="flex justify-between items-center p-3 bg-[#22252C] rounded-lg border border-white/10">
-                    <span className="text-xs font-semibold text-zinc-300">Antrean Mutasi Terenkripsi:</span>
-                    <span className="text-xs font-bold text-[#D4AF37]">{pendingSyncCount} Record</span>
+                  <div className="flex justify-between items-center p-3 bg-[#22252C] rounded-xl border border-white/10">
+                    <span className="text-xs font-medium text-zinc-300">Antrean Mutasi Terenkripsi</span>
+                    <span className="text-xs font-bold tabular-nums text-[#D4AF37]">{pendingSyncCount} data</span>
                   </div>
 
                   {!isOnline && (
                     <button 
                       onClick={() => setIsOnline(true)}
-                      className="w-full min-h-[44px] bg-[#D4AF37] text-[#0F1012] py-2.5 rounded-lg text-xs font-bold hover:bg-[#E5C158] transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="w-full min-h-[44px] bg-[#D4AF37] text-[#0F1012] py-2.5 rounded-xl text-xs font-semibold hover:bg-[#E5C158] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       Paksa Hubungkan ke Supabase (FIFO Sync)
@@ -1680,7 +1917,7 @@ export default function App() {
                   )}
                 </div>
 
-                <div className="bg-[#181A1F] border border-white/10 rounded-xl p-6 shadow-md space-y-4 flex flex-col justify-between">
+                <div className="bg-[#181A1F] border border-white/10 rounded-2xl p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-4 flex flex-col justify-between">
                   <div>
                     <h3 className="text-sm font-semibold text-zinc-100">Kategori Keanggotaan (Loyalty Tiers)</h3>
                     <p className="text-sm text-zinc-300 leading-relaxed mt-2 font-normal">
@@ -1703,7 +1940,7 @@ export default function App() {
               </div>
 
               {/* Kartu Integrasi PWA */}
-              <div className="bg-[#181A1F] border border-white/10 rounded-xl p-6 shadow-md space-y-4">
+              <div className="bg-[#181A1F] border border-white/10 rounded-2xl p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-4">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-lg bg-[#D4AF37]/15 flex items-center justify-center border border-[#D4AF37]/30">
                     <Download className="w-4 h-4 text-[#D4AF37]" />
@@ -1775,20 +2012,15 @@ export default function App() {
               </div>
 
               {/* Detailed IndexedDB Queue Inspector Dashboard */}
-              <Suspense fallback={
-                <div className="bg-[#181A1F] border border-white/10 rounded-xl p-8 text-center space-y-4 shadow-md">
-                  <div className="w-8 h-8 border-4 border-[#D4AF37] border-t-transparent rounded-full animate-spin mx-auto" />
-                  <p className="text-xs text-zinc-300 font-semibold">Memuat Telemetri &amp; Antrean...</p>
-                </div>
-              }>
+              <Suspense fallback={<QueueInspectorSkeleton />}>
                 <QueueInspector userRole={userRole} />
               </Suspense>
 
               {/* Developer walkthrough hints */}
-              <div className="bg-[#181A1F] border border-white/10 rounded-xl p-6 shadow-md space-y-3">
+              <div className="bg-[#181A1F] border border-white/10 rounded-2xl p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-3">
                 <div className="flex items-center gap-1.5 text-[#D4AF37]">
                   <Info className="w-4 h-4 text-[#D4AF37]" />
-                  <span className="font-semibold text-xs uppercase tracking-wide">Developer &amp; QA Walkthrough Guide:</span>
+                  <span className="font-semibold text-xs">Panduan Uji Coba Offline &amp; Sinkronisasi</span>
                 </div>
                 <div className="text-sm font-normal text-zinc-300 leading-relaxed space-y-1.5">
                   <p>1. <strong className="text-zinc-100">Uji Kasus Offline:</strong> Matikan jaringan untuk menguji mode offline.</p>
@@ -1807,24 +2039,24 @@ export default function App() {
       {/* Receipts Secure Viewer Modal */}
       {isReceiptModalOpen && activeReceiptUrl && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-[#261C1D]/60 backdrop-blur-sm" onClick={() => setIsReceiptModalOpen(false)} />
-          <div className="relative bg-white border border-[#F2C6CE] max-w-lg w-full rounded-2xl p-6 shadow-2xl overflow-hidden anim-zoom-in">
-            <div className="flex justify-between items-center pb-3 border-b border-[#F2C6CE]/60">
-              <h3 className="text-sm font-semibold text-[#6B3A44] uppercase tracking-wider font-display">Bukti Pembayaran Terverifikasi</h3>
-              <button onClick={() => setIsReceiptModalOpen(false)} className="text-zinc-400 hover:text-zinc-600 font-bold">
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setIsReceiptModalOpen(false)} />
+          <div className="relative bg-[#181A1F] border border-white/10 max-w-lg w-full rounded-2xl p-6 shadow-sm overflow-hidden anim-zoom-in">
+            <div className="flex justify-between items-center pb-3 border-b border-white/10">
+              <h3 className="text-sm font-semibold text-zinc-100">Bukti Pembayaran Terverifikasi</h3>
+              <button onClick={() => setIsReceiptModalOpen(false)} className="text-zinc-400 hover:text-zinc-200 font-bold cursor-pointer">
                 ✕
               </button>
             </div>
-            <div className="mt-4 border border-outline-variant bg-slate-50 rounded-xl overflow-hidden max-h-[60vh] flex items-center justify-center">
+            <div className="mt-4 border border-white/10 bg-[#14161A] rounded-xl overflow-hidden max-h-[60vh] flex items-center justify-center">
               <img src={activeReceiptUrl} alt="Secure Receipt" className="object-contain w-full h-full max-h-[50vh]" referrerPolicy="no-referrer" />
             </div>
-            <div className="mt-4 flex justify-between items-center text-xs text-on-surface-variant font-medium">
-              <span>🔒 Signed URL Aktif (Kedaluwarsa 30 Menit)</span>
+            <div className="mt-4 flex justify-between items-center text-xs text-zinc-400 font-medium">
+              <span>Signed URL Aktif (Kedaluwarsa 30 Menit)</span>
               <button
                 onClick={() => setIsReceiptModalOpen(false)}
-                className="bg-[#D98897] text-white font-bold px-4 py-2 rounded-lg text-xs hover:opacity-90 cursor-pointer"
+                className="bg-[#D4AF37] text-[#0F1012] font-semibold px-4 py-2 rounded-xl text-xs hover:bg-[#E5C158] cursor-pointer"
               >
-                Tutup Viewer
+                Tutup
               </button>
             </div>
           </div>

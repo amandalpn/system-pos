@@ -283,12 +283,13 @@ export function selectMembershipTierCounts(customers: any[]): { Platinum: number
 
 /**
  * Formulates the active cashier shift summary.
- * expected_cash = starting_cash + online Cash sales (filtered by shift_id) + offline queued Cash sales (filtered by shift_id).
+ * expected_cash = starting_cash + online Cash sales (filtered by shift_id) + offline queued Cash sales (filtered by shift_id) - pettyCashTotal.
  */
 export function selectShiftSummary(
   activeShift: any,
   onlineTxs: SelectorOnlineTransaction[],
-  offlineQueue: SelectorOfflineQueueItem[] = []
+  offlineQueue: SelectorOfflineQueueItem[] = [],
+  pettyCashTotal: number = 0
 ): {
   id?: string;
   operatorName: string;
@@ -335,7 +336,7 @@ export function selectShiftSummary(
       .reduce((sum, item) => sum + (Number(item.metadata?.total_amount) || 0), 0);
   }
 
-  const expectedCash = startingCash + onlineCashSum + offlineCashSum;
+  const expectedCash = startingCash + onlineCashSum + offlineCashSum - (Number(pettyCashTotal) || 0);
 
   // Calculate shift duration
   let shiftDuration = '00:00';

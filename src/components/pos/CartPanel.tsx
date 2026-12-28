@@ -17,6 +17,7 @@ interface CartPanelProps {
   CHECKOUT_V2_ENABLED: boolean;
   isCheckoutDisabled: boolean;
   hasPendingClose: boolean;
+  hasMissingCapster?: boolean;
   requiresOfflineVerification: boolean;
   offlineVerificationMode: 'sender' | 'photo';
   setOfflineVerificationMode: (mode: 'sender' | 'photo') => void;
@@ -47,6 +48,7 @@ export default function CartPanel({
   CHECKOUT_V2_ENABLED,
   isCheckoutDisabled,
   hasPendingClose,
+  hasMissingCapster = false,
   requiresOfflineVerification,
   offlineVerificationMode,
   setOfflineVerificationMode,
@@ -63,21 +65,21 @@ export default function CartPanel({
   updateCartItemCapster,
 }: CartPanelProps) {
   
-  // Get dynamic loyalty tier badge classes (theme-aware contrast in Light & Dark Mode)
+  // Get dynamic loyalty tier badge classes (neutral Charcoal Pine & Warm Sand)
   const getTierGradient = (tier: string) => {
     switch (tier) {
       case 'Platinum':
-        return 'bg-gradient-to-r from-slate-200 to-zinc-300 text-[#161B1A] border border-slate-300';
+        return 'bg-[#22252C] text-[#D4AF37] border border-[#D4AF37]/40';
       case 'Gold':
-        return 'bg-gradient-to-r from-amber-300 to-yellow-400 text-[#161B1A] border border-amber-400';
+        return 'bg-[#22252C] text-zinc-100 border border-white/15';
       case 'Silver':
       default:
-        return 'bg-[#22252C] text-zinc-100 border border-white/10';
+        return 'bg-[#14161A] text-zinc-300 border border-white/10';
     }
   };
 
   return (
-    <aside className="w-full flex-shrink-0 flex flex-col h-full min-h-0 bg-[#181A1F] border border-white/10 rounded-2xl shadow-md overflow-hidden font-sans">
+    <aside className="w-full flex-shrink-0 flex flex-col h-full min-h-0 bg-[#181A1F] border border-white/10 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.04)] overflow-hidden font-sans">
       
       {/* Customer Header Selector */}
       <div className="p-4 border-b border-white/10 bg-[#14161A] space-y-3">
@@ -103,8 +105,8 @@ export default function CartPanel({
                   ))}
                 </select>
               </div>
-              <span className={`mt-1.5 inline-block text-[9px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider ${getTierGradient(activeCustomer.tier)}`}>
-                💎 {activeCustomer.tier} MEMBER
+              <span className={`mt-1.5 inline-block text-[10px] font-semibold px-2 py-0.5 rounded-md ${getTierGradient(activeCustomer.tier)}`}>
+                Member {activeCustomer.tier}
               </span>
             </div>
           </div>
@@ -124,7 +126,7 @@ export default function CartPanel({
                   </p>
                 </div>
                 <div className="text-right flex flex-col items-end flex-shrink-0 ml-2">
-                  <span className="text-xs font-bold text-[#D4AF37] font-mono whitespace-nowrap">
+                  <span className="text-xs font-bold text-[#D4AF37] tabular-nums whitespace-nowrap">
                     Rp {(item.treatment.harga_jual * item.quantity).toLocaleString('id-ID')}
                   </span>
                   <button
@@ -137,7 +139,7 @@ export default function CartPanel({
               </div>
               {updateCartItemCapster && (
                 <div className="flex items-center gap-2">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex-shrink-0">
+                  <label className="text-[11px] font-medium text-zinc-400 flex-shrink-0">
                     Kapster:
                   </label>
                   <select
@@ -179,7 +181,7 @@ export default function CartPanel({
       <div className="p-4 bg-[#14161A] border-t border-white/10 space-y-2 text-xs font-semibold">
         <div className="flex justify-between items-center gap-2">
           <span className="text-zinc-400 font-normal truncate">Subtotal</span>
-          <span className="font-bold font-mono text-zinc-200 whitespace-nowrap text-right flex-shrink-0">
+          <span className="font-semibold tabular-nums text-zinc-200 whitespace-nowrap text-right flex-shrink-0">
             Rp {subtotal.toLocaleString('id-ID')}
           </span>
         </div>
@@ -188,14 +190,14 @@ export default function CartPanel({
             <span className="font-normal truncate">
               Diskon ({activeDiscount.nama})
             </span>
-            <span className="font-bold font-mono whitespace-nowrap text-right flex-shrink-0">
+            <span className="font-semibold tabular-nums whitespace-nowrap text-right flex-shrink-0">
               - Rp {discountAmount.toLocaleString('id-ID')}
             </span>
           </div>
         )}
         <div className="pt-2.5 border-t border-white/10 flex justify-between items-center gap-2">
-          <span className="text-sm font-extrabold text-zinc-100 truncate">Grand Total</span>
-          <span className="text-base font-extrabold text-[#D4AF37] font-mono whitespace-nowrap text-right flex-shrink-0">
+          <span className="text-sm font-bold text-zinc-100 truncate">Total Akhir</span>
+          <span className="text-base font-bold text-[#D4AF37] tabular-nums whitespace-nowrap text-right flex-shrink-0">
             Rp {grandTotal.toLocaleString('id-ID')}
           </span>
         </div>
@@ -222,7 +224,7 @@ export default function CartPanel({
             <button
               type="button"
               onClick={() => setOfflineVerificationMode('sender')}
-              className={`flex-1 min-h-[40px] py-2 text-[9px] font-bold uppercase tracking-wider text-center border-b-2 transition-all cursor-pointer ${
+              className={`flex-1 min-h-[40px] py-2 text-[11px] font-semibold text-center border-b-2 transition-colors cursor-pointer ${
                 offlineVerificationMode === 'sender'
                   ? 'border-[#D4AF37] text-[#D4AF37] bg-[#181A1F]'
                   : 'border-transparent text-zinc-400 hover:text-zinc-200'
@@ -233,7 +235,7 @@ export default function CartPanel({
             <button
               type="button"
               onClick={() => setOfflineVerificationMode('photo')}
-              className={`flex-1 min-h-[40px] py-2 text-[9px] font-bold uppercase tracking-wider text-center border-b-2 transition-all cursor-pointer ${
+              className={`flex-1 min-h-[40px] py-2 text-[11px] font-semibold text-center border-b-2 transition-colors cursor-pointer ${
                 offlineVerificationMode === 'photo'
                   ? 'border-[#D4AF37] text-[#D4AF37] bg-[#181A1F]'
                   : 'border-transparent text-zinc-400 hover:text-zinc-200'
@@ -246,7 +248,7 @@ export default function CartPanel({
           <div className="p-4">
             {offlineVerificationMode === 'sender' ? (
               <div className="space-y-1.5">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-300">
+                <label className="block text-xs font-medium text-zinc-300">
                   Nama Pengirim Rekening
                 </label>
                 <input
@@ -272,7 +274,7 @@ export default function CartPanel({
                 >
                   {isCompressing ? (
                     <div className="space-y-1 text-center animate-pulse">
-                      <span className="text-[10px] font-bold text-[#D4AF37]">OPTIMIZING IMAGE...</span>
+                      <span className="text-[11px] font-semibold text-[#D4AF37]">Mengompresi gambar...</span>
                     </div>
                   ) : compressedImageMeta ? (
                     <div className="flex items-center gap-2 text-left w-full">
@@ -326,22 +328,27 @@ export default function CartPanel({
           onClick={handleCheckout}
           disabled={isCheckoutDisabled}
           id="checkout-btn"
-          className={`w-full min-h-[48px] py-3.5 rounded-xl font-bold uppercase tracking-wider text-xs transition-all flex items-center justify-center gap-2 cursor-pointer ${
+          className={`w-full min-h-[48px] py-3.5 rounded-xl font-semibold text-xs transition-colors flex items-center justify-center gap-2 ${
             isCheckoutDisabled
-              ? 'bg-zinc-800 text-zinc-500 border border-white/5 cursor-not-allowed opacity-60 shadow-none'
-              : 'bg-[#D4AF37] text-[#0F1012] hover:bg-[#E5C158] shadow-[0_4px_20px_rgba(212,175,55,0.30)] hover:shadow-[0_6px_28px_rgba(212,175,55,0.40)] active:scale-[0.99]'
+              ? 'bg-[var(--nc-elevated)] text-[var(--nc-text-muted)] border border-[var(--nc-border)] cursor-not-allowed'
+              : 'bg-[#D4AF37] text-[#0F1012] hover:bg-[#E5C158] active:scale-[0.99] cursor-pointer'
           }`}
         >
           <FileText className="w-4 h-4 flex-shrink-0" />
           Bayar &amp; Cetak Struk
         </button>
         {hasPendingClose ? (
-          <p className="text-center text-[10px] text-red-400 font-bold uppercase tracking-wide mt-2 flex items-center justify-center gap-1">
+          <p className="text-center text-[11px] text-red-400 font-semibold mt-2 flex items-center justify-center gap-1">
             <AlertCircle className="w-3.5 h-3.5 text-red-400" />
-            Shift closed pending offline flush.
+            Shift ditutup, menunggu sinkronisasi offline.
+          </p>
+        ) : hasMissingCapster && cart.length > 0 ? (
+          <p className="text-center text-[11px] text-amber-500 font-medium mt-2 flex items-center justify-center gap-1">
+            <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+            Pilih kapster pada setiap layanan di keranjang terlebih dahulu.
           </p>
         ) : isCheckoutDisabled && cart.length > 0 ? (
-          <p className="text-center text-[10px] text-red-400 font-bold uppercase tracking-wide mt-2">
+          <p className="text-center text-[11px] text-red-400 font-semibold mt-2">
             Isi verifikasi pembayaran offline.
           </p>
         ) : null}

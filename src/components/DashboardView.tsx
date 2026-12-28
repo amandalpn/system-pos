@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import { motion } from 'motion/react';
 import { 
   TrendingUp, 
   TrendingDown,
@@ -27,6 +28,7 @@ import {
   Coins
 } from 'lucide-react';
 import { safeAddToQueue, clearActiveShift } from '../utils/storageEngine';
+import { flushMutationQueue } from '../utils/syncEngine';
 import { DEFAULT_CAPSTER_COMMISSION_RATE } from '../utils/dashboardSelectors';
 import {
   BARBERSHOP_OPS_EVENT,
@@ -179,6 +181,7 @@ export default function DashboardView({
 
   const [hoveredSlice, setHoveredSlice] = useState<number | null>(null);
   const [isCloseShiftModalOpen, setIsCloseShiftModalOpen] = useState(false);
+  const [isSyncingQueue, setIsSyncingQueue] = useState(false);
   const [actualCashInput, setActualCashInput] = useState('');
   const [confirmChecked, setConfirmChecked] = useState(false);
   const [isSystemDiagnosticsOpen, setIsSystemDiagnosticsOpen] = useState(false);
@@ -207,9 +210,9 @@ export default function DashboardView({
         label: item.label,
         value: item.value,
         raw: item.value >= 1000000 
-          ? `Rp ${(item.value / 1000000).toFixed(1).replace('.0', '')} jt`
+          ? `Rp ${(item.value / 1000000).toFixed(1).replace('.', ',').replace(',0', '')} jt`
           : item.value >= 1000 
-            ? `Rp ${(item.value / 1000).toFixed(0)}K` 
+            ? `Rp ${(item.value / 1000).toFixed(0)} rb` 
             : `Rp ${item.value}`
       }));
     }
@@ -253,9 +256,9 @@ export default function DashboardView({
           label: DAY_LABELS[idx],
           value: total,
           raw: total >= 1000000 
-            ? `Rp ${(total / 1000000).toFixed(1).replace('.0', '')} jt`
+            ? `Rp ${(total / 1000000).toFixed(1).replace('.', ',').replace(',0', '')} jt`
             : total >= 1000 
-              ? `Rp ${(total / 1000).toFixed(0)}K` 
+              ? `Rp ${(total / 1000).toFixed(0)} rb` 
               : `Rp ${total}`
         };
       });
@@ -280,9 +283,9 @@ export default function DashboardView({
           label: monthLabel,
           value: total,
           raw: total >= 1000000 
-            ? `Rp ${(total / 1000000).toFixed(1).replace('.0', '')} jt`
+            ? `Rp ${(total / 1000000).toFixed(1).replace('.', ',').replace(',0', '')} jt`
             : total >= 1000 
-              ? `Rp ${(total / 1000).toFixed(0)}K` 
+              ? `Rp ${(total / 1000).toFixed(0)} rb` 
               : `Rp ${total}`
         };
       });
@@ -302,9 +305,9 @@ export default function DashboardView({
         label: yr,
         value: total,
         raw: total >= 1000000 
-          ? `Rp ${(total / 1000000).toFixed(1).replace('.0', '')} jt`
+          ? `Rp ${(total / 1000000).toFixed(1).replace('.', ',').replace(',0', '')} jt`
           : total >= 1000 
-            ? `Rp ${(total / 1000).toFixed(0)}K` 
+            ? `Rp ${(total / 1000).toFixed(0)} rb` 
             : `Rp ${total}`
       }));
     }
@@ -330,9 +333,9 @@ export default function DashboardView({
         label: yr,
         value: total,
         raw: total >= 1000000 
-          ? `Rp ${(total / 1000000).toFixed(1).replace('.0', '')} jt`
+          ? `Rp ${(total / 1000000).toFixed(1).replace('.', ',').replace(',0', '')} jt`
           : total >= 1000 
-            ? `Rp ${(total / 1000).toFixed(0)}K` 
+            ? `Rp ${(total / 1000).toFixed(0)} rb` 
             : `Rp ${total}`
       };
     });
@@ -349,11 +352,11 @@ export default function DashboardView({
     
     const maxVal = Math.max(...activeScaleData.map(d => d.value), 1);
     const svgWidth = 500;
-    const svgHeight = 130;
-    const paddingLeft = 50;
-    const paddingRight = 15;
+    const svgHeight = 135;
+    const paddingLeft = 64;
+    const paddingRight = 18;
     const paddingTop = 15;
-    const paddingBottom = 20;
+    const paddingBottom = 25;
 
     const chartWidth = svgWidth - paddingLeft - paddingRight;
     const chartHeight = svgHeight - paddingTop - paddingBottom;
@@ -396,29 +399,34 @@ export default function DashboardView({
   }, [activeScaleData]);
 
   const formatYLabel = (val: number) => {
-    if (val >= 1000000) return `Rp ${(val / 1000000).toFixed(1).replace('.0', '')} jt`;
-    if (val >= 1000) return `Rp ${(val / 1000).toFixed(0)}K`;
-    return `Rp ${val}`;
+    if (val <= 0) return 'Rp 0';
+    if (maxRevenueValue >= 1000000) {
+      return `Rp ${(val / 1000000).toFixed(1).replace('.', ',').replace(',0', '')} jt`;
+    }
+    if (maxRevenueValue >= 1000) {
+      return `Rp ${Math.round(val / 1000)} rb`;
+    }
+    return `Rp ${Math.round(val)}`;
   };
 
   const trendBadge = useMemo(() => {
     if (revenueTrend === 'Up') {
       return (
-        <span className="status-success border text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-0.5 font-mono uppercase tracking-wide">
-          ▲ Tren: Meningkat
+        <span className="status-success border text-[11px] font-semibold px-2.5 py-0.5 rounded-full flex items-center gap-1">
+          ▲ Tren meningkat
         </span>
       );
     }
     if (revenueTrend === 'Down') {
       return (
-        <span className="status-error border text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-0.5 font-mono uppercase tracking-wide">
-          ▼ Tren: Menurun
+        <span className="status-error border text-[11px] font-semibold px-2.5 py-0.5 rounded-full flex items-center gap-1">
+          ▼ Tren menurun
         </span>
       );
     }
     return (
-      <span className="bg-[#22252C] border border-white/10 text-zinc-300 text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-0.5 font-mono uppercase tracking-wide">
-        ■ Tren: Stabil
+      <span className="bg-[#22252C] border border-white/10 text-zinc-300 text-[11px] font-semibold px-2.5 py-0.5 rounded-full flex items-center gap-1">
+        ■ Tren stabil
       </span>
     );
   }, [revenueTrend]);
@@ -439,6 +447,21 @@ export default function DashboardView({
     return actual - expected;
   }, [actualCashInput, shiftSummary]);
 
+  const handleSyncQueue = async () => {
+    if (isSyncingQueue || !isOnline) return;
+    setIsSyncingQueue(true);
+    try {
+      await flushMutationQueue();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('pos-queue-updated'));
+      }
+    } catch (err) {
+      console.error('[Dashboard] Queue sync failed:', err);
+    } finally {
+      setIsSyncingQueue(false);
+    }
+  };
+
   const handleConfirmCloseShift = async () => {
     if (!shiftSummary?.id) return;
     const actualCash = parseFloat(actualCashInput);
@@ -453,8 +476,30 @@ export default function DashboardView({
     };
 
     try {
-      // 1. Queue CLOSE_CASH_SHIFT mutation offline-safe
-      await safeAddToQueue({ type: 'CLOSE_CASH_SHIFT', payload });
+      let syncedDirectly = false;
+      if (isOnline) {
+        try {
+          const { supabase } = await import('../lib/supabaseClient');
+          const { error } = await supabase
+            .from('cash_shifts')
+            .update({
+              end_time: payload.end_time,
+              actual_cash: payload.actual_cash,
+              expected_cash: payload.expected_cash,
+              status: 'Closed',
+            })
+            .eq('id', payload.id);
+          if (!error) {
+            syncedDirectly = true;
+          }
+        } catch {
+          // Fallback to offline queue below
+        }
+      }
+
+      if (!syncedDirectly) {
+        await safeAddToQueue({ type: 'CLOSE_CASH_SHIFT', payload });
+      }
       
       // 2. Clear local active shift cache
       await clearActiveShift();
@@ -503,137 +548,135 @@ export default function DashboardView({
   };
 
   return (
-    <div className="space-y-6 font-sans bg-[#0F1012]" id="dashboard-view">
+    <div className="space-y-5 font-sans bg-[#0F1012]" id="dashboard-view">
       
       {/* ── Page Header ── */}
-      <div className="flex justify-between items-center">
+      <div className="flex justify-between items-baseline">
         <div>
-          <h2 className="text-xl font-extrabold text-zinc-100 tracking-tight">Dashboard</h2>
-          <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest mt-0.5">Noir Cut Barbershop</p>
-        </div>
-        <div className="flex items-center gap-2 bg-[#181A1F] border border-white/10 rounded-full px-3 py-1.5 shadow-sm">
-          <span className={`w-2 h-2 rounded-full flex-shrink-0 ${isOnline ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`} />
-          <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-300">
-            {isOnline ? 'Supabase Terhubung' : 'Mode Offline'}
-          </span>
+          <h2 className="text-xl font-bold text-zinc-100 tracking-tight">Dashboard</h2>
+          <p className="text-xs text-zinc-400 mt-0.5">Ringkasan operasional Noir Cut Barbershop</p>
         </div>
       </div>
       
       {/* ── Safe Mode Banner ── */}
       {safeModeViewModel.isSafeModeActive && (
-        <div className="bg-red-600 text-white font-semibold text-xs px-6 py-4 rounded-2xl flex items-center gap-3 shadow-[0_4px_16px_rgba(220,38,38,0.30)] select-none animate-pulse">
+        <div className="bg-red-600 text-white font-semibold text-xs px-5 py-3.5 rounded-xl flex items-center gap-3 select-none">
           <ShieldAlert className="w-5 h-5 text-white flex-shrink-0" />
           <div className="flex-1">
-            <span className="uppercase tracking-widest block font-bold text-[10px]">SAFE MODE ACTIVE</span>
+            <span className="block font-bold text-xs">Mode Aman Aktif</span>
             <p className="font-normal text-xs mt-0.5">{safeModeViewModel.degradedBannerMessage}</p>
           </div>
         </div>
       )}
 
       {/* ────────────────── 1. KPI ROW ────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
         
         {/* KPI 1: Daily Revenue */}
-        <div className="bg-[#181A1F] rounded-2xl p-5 border border-white/10 shadow-md flex flex-col gap-3 hover:-translate-y-0.5 transition-all duration-200">
+        <div className="bg-[#181A1F] rounded-2xl p-5 border border-white/10 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">Pendapatan Hari Ini</span>
+            <span className="text-xs font-medium text-zinc-400">Pendapatan Hari Ini</span>
             <div className="w-7 h-7 rounded-lg bg-[#22252C] flex items-center justify-center">
               <TrendingUp className="w-3.5 h-3.5 text-[#D4AF37]" />
             </div>
           </div>
-          <div className="text-xl font-extrabold text-zinc-100 tracking-tight leading-none">
+          <div className="text-xl font-bold text-zinc-100 tracking-tight leading-none tabular-nums">
             Rp {totalSalesToday.toLocaleString('id-ID')}
           </div>
           {revenueGrowthPercentage > 0 ? (
-            <span className="text-[10px] font-semibold text-green-600 flex items-center gap-1">
-              <TrendingUp className="w-3.5 h-3.5 text-green-600" /> +{revenueGrowthPercentage.toFixed(1)}% dari kemarin
+            <span className="text-xs font-medium text-emerald-500 flex items-center gap-1 tabular-nums">
+              <TrendingUp className="w-3.5 h-3.5" /> +{revenueGrowthPercentage.toFixed(1)}% dari kemarin
             </span>
           ) : revenueGrowthPercentage < 0 ? (
-            <span className="text-[10px] font-semibold text-rose-600 flex items-center gap-1">
-              <TrendingDown className="w-3.5 h-3.5 text-rose-600" /> {revenueGrowthPercentage.toFixed(1)}% dari kemarin
+            <span className="text-xs font-medium text-rose-500 flex items-center gap-1 tabular-nums">
+              <TrendingDown className="w-3.5 h-3.5" /> {revenueGrowthPercentage.toFixed(1)}% dari kemarin
             </span>
           ) : (
-            <span className="text-[10px] font-semibold text-zinc-400 flex items-center gap-1">
+            <span className="text-xs font-medium text-zinc-400 flex items-center gap-1 tabular-nums">
               <Activity className="w-3.5 h-3.5 text-zinc-400" /> +0% dari kemarin
             </span>
           )}
         </div>
 
         {/* KPI 2: Transaction Count */}
-        <div className="bg-[#181A1F] rounded-2xl p-5 border border-white/10 shadow-md flex flex-col gap-3 hover:-translate-y-0.5 transition-all duration-200">
+        <div className="bg-[#181A1F] rounded-2xl p-5 border border-white/10 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">Total Transaksi</span>
+            <span className="text-xs font-medium text-zinc-400">Total Transaksi</span>
             <div className="w-7 h-7 rounded-lg bg-[#22252C] flex items-center justify-center">
               <Receipt className="w-3.5 h-3.5 text-[#D4AF37]" />
             </div>
           </div>
-          <div className="text-xl font-extrabold text-zinc-100 tracking-tight leading-none">
+          <div className="text-xl font-bold text-zinc-100 tracking-tight leading-none tabular-nums">
             {successTransactionsCount}
           </div>
           {transactionGrowthDiff > 0 ? (
-            <span className="text-[10px] font-semibold text-green-600 flex items-center gap-1">
-              <TrendingUp className="w-3.5 h-3.5 text-green-600" /> +{transactionGrowthDiff} kemarin
+            <span className="text-xs font-medium text-emerald-500 flex items-center gap-1 tabular-nums">
+              <TrendingUp className="w-3.5 h-3.5" /> +{transactionGrowthDiff} dari kemarin
             </span>
           ) : transactionGrowthDiff < 0 ? (
-            <span className="text-[10px] font-semibold text-rose-600 flex items-center gap-1">
-              <TrendingDown className="w-3.5 h-3.5 text-rose-600" /> {transactionGrowthDiff} kemarin
+            <span className="text-xs font-medium text-rose-500 flex items-center gap-1 tabular-nums">
+              <TrendingDown className="w-3.5 h-3.5" /> {transactionGrowthDiff} dari kemarin
             </span>
           ) : (
-            <span className="text-[10px] font-semibold text-zinc-400 flex items-center gap-1">
-              <Activity className="w-3.5 h-3.5 text-zinc-400" /> +0 kemarin
+            <span className="text-xs font-medium text-zinc-400 flex items-center gap-1 tabular-nums">
+              <Activity className="w-3.5 h-3.5 text-zinc-400" /> +0 dari kemarin
             </span>
           )}
         </div>
 
         {/* KPI 3: Average Ticket */}
-        <div className="bg-[#181A1F] rounded-2xl p-5 border border-white/10 shadow-md flex flex-col gap-3 hover:-translate-y-0.5 transition-all duration-200">
+        <div className="bg-[#181A1F] rounded-2xl p-5 border border-white/10 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">Rata-rata Kunjungan</span>
+            <span className="text-xs font-medium text-zinc-400">Rata-rata Kunjungan</span>
             <div className="w-7 h-7 rounded-lg bg-[#22252C] flex items-center justify-center">
               <Wallet className="w-3.5 h-3.5 text-[#D4AF37]" />
             </div>
           </div>
-          <div className="text-xl font-extrabold text-zinc-100 tracking-tight leading-none">
+          <div className="text-xl font-bold text-zinc-100 tracking-tight leading-none tabular-nums">
             Rp {averageTicketSize.toLocaleString('id-ID')}
           </div>
-          <span className="text-[10px] font-semibold text-zinc-400">
+          <span className="text-xs font-medium text-zinc-400">
             Per sesi checkout
           </span>
         </div>
 
         {/* KPI 4: Queue Health */}
-        <div className="bg-[#181A1F] rounded-2xl p-5 border border-white/10 shadow-md flex flex-col gap-3 hover:-translate-y-0.5 transition-all duration-200">
+        <div className="bg-[#181A1F] rounded-2xl p-5 border border-white/10 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">Antrean Mutasi</span>
+            <span className="text-xs font-medium text-zinc-400">Antrean Mutasi</span>
             <div className="w-7 h-7 rounded-lg bg-[#22252C] flex items-center justify-center">
               <Database className="w-3.5 h-3.5 text-[#D4AF37]" />
             </div>
           </div>
-          <div className="text-xl font-extrabold text-zinc-100 tracking-tight leading-none">
+          <div className="text-xl font-bold text-zinc-100 tracking-tight leading-none tabular-nums">
             {queueCount > 0 ? `${queueCount}` : '0'}
           </div>
-          <span className={`text-[10px] font-bold flex items-center gap-1 ${
-            syncStatus === 'HEALTHY' ? 'text-green-600' :
-            syncStatus === 'WARNING' ? 'text-amber-600' : 'text-red-600'
+          <span className={`text-xs font-medium flex items-center gap-1.5 ${
+            syncStatus === 'HEALTHY' ? 'text-emerald-500' :
+            syncStatus === 'WARNING' ? 'text-amber-500' : 'text-rose-500'
           }`}>
-            {syncStatus === 'HEALTHY' ? '● Sync Sehat' :
-             syncStatus === 'WARNING' ? '▲ Menunggu Sync' : '■ Perlu Tindakan'}
+            <span className={`w-1.5 h-1.5 rounded-full ${
+              syncStatus === 'HEALTHY' ? 'bg-emerald-500' :
+              syncStatus === 'WARNING' ? 'bg-amber-500' : 'bg-rose-500'
+            }`} />
+            {syncStatus === 'HEALTHY' ? 'Sinkronisasi sehat' :
+             syncStatus === 'WARNING' ? 'Menunggu sinkronisasi' : 'Perlu tindakan'}
           </span>
         </div>
 
         {/* KPI 5: Active Shift */}
-        <div className="bg-[#181A1F] rounded-2xl p-5 border border-white/10 shadow-md flex flex-col gap-3 hover:-translate-y-0.5 transition-all duration-200">
+        <div className="bg-[#181A1F] rounded-2xl p-5 border border-white/10 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">Shift Aktif</span>
+            <span className="text-xs font-medium text-zinc-400">Shift Aktif</span>
             <div className="w-7 h-7 rounded-lg bg-[#22252C] flex items-center justify-center">
               <Clock className="w-3.5 h-3.5 text-[#D4AF37]" />
             </div>
           </div>
-          <div className="text-base font-extrabold text-zinc-100 truncate leading-none">
+          <div className="text-base font-bold text-zinc-100 truncate leading-tight">
             {shiftSummary.shiftStatus === 'Open' ? shiftSummary.operatorName : 'Tutup'}
           </div>
-          <span className="text-[10px] font-bold text-zinc-400 font-mono">
-            {shiftSummary.shiftStatus === 'Open' ? `⏱ ${shiftSummary.shiftDuration}` : 'Tidak ada shift'}
+          <span className="text-xs font-medium text-zinc-400 tabular-nums">
+            {shiftSummary.shiftStatus === 'Open' ? `Durasi ${shiftSummary.shiftDuration}` : 'Tidak ada shift'}
           </span>
         </div>
 
@@ -641,14 +684,14 @@ export default function DashboardView({
 
       {/* ────────────────── 2. REVENUE & PERFORMANCE ANALYTICS ────────────────── */}
       {userRole === 'Owner/Manager' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
           
           {/* Revenue Trend Line Chart */}
-          <div className="lg:col-span-2 bg-[#181A1F] rounded-2xl p-6 border border-white/10 shadow-md flex flex-col justify-between min-h-[350px]">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 border-b border-white/10 pb-3">
-              <div className="flex items-center gap-2">
-                <CalendarDays className="w-4 h-4 text-[#D4AF37]" />
-                <h3 className="text-sm font-bold text-zinc-100">
+          <div className="xl:col-span-2 bg-[#181A1F] rounded-2xl p-6 border border-white/10 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[340px]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <CalendarDays className="w-4 h-4 text-[#D4AF37] flex-shrink-0" />
+                <h3 className="text-sm font-semibold text-zinc-100 whitespace-nowrap">
                   {timeScale === 'keseluruhan' ? 'Grafik Pendapatan' :
                    timeScale === 'harian' ? 'Grafik Pendapatan Hari Ini' :
                    timeScale === 'mingguan' ? 'Grafik Pendapatan Minggu Ini' :
@@ -660,19 +703,32 @@ export default function DashboardView({
               <div className="flex items-center gap-2 flex-wrap">
                 {trendBadge}
                 <div className="flex bg-[#22252C] p-0.5 rounded-lg border border-white/10">
-                  {(['keseluruhan', 'harian', 'mingguan', 'bulanan', 'tahunan'] as const).map((scale) => (
-                    <button
-                      key={scale}
-                      onClick={() => setTimeScale(scale)}
-                      className={`text-[9px] font-bold px-2.5 py-1 rounded-md transition-all uppercase tracking-wider cursor-pointer ${
-                        timeScale === scale
-                          ? 'bg-[#D4AF37] text-[#0F1012] shadow-sm'
-                          : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/5'
-                      }`}
-                    >
-                      {scale === 'keseluruhan' ? 'Semua' : scale === 'harian' ? 'Hari' : scale === 'mingguan' ? 'Minggu' : scale === 'bulanan' ? 'Bulan' : 'Tahun'}
-                    </button>
-                  ))}
+                  {(['keseluruhan', 'harian', 'mingguan', 'bulanan', 'tahunan'] as const).map((scale) => {
+                    const isActive = timeScale === scale;
+                    return (
+                      <button
+                        type="button"
+                        key={scale}
+                        onClick={() => setTimeScale(scale)}
+                        className={`relative text-[11px] font-medium px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                          isActive
+                            ? 'text-[#0F1012] font-semibold'
+                            : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/5'
+                        }`}
+                      >
+                        {isActive && (
+                          <motion.div
+                            layoutId="dashboard-timescale-pill"
+                            transition={{ type: 'spring', stiffness: 450, damping: 34 }}
+                            className="absolute inset-0 bg-[#D4AF37] rounded-md pointer-events-none"
+                          />
+                        )}
+                        <span className="relative z-10">
+                          {scale === 'keseluruhan' ? 'Semua' : scale === 'harian' ? 'Hari' : scale === 'mingguan' ? 'Minggu' : scale === 'bulanan' ? 'Bulan' : 'Tahun'}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -680,11 +736,11 @@ export default function DashboardView({
             <div className="flex-1 w-full h-44 pt-2 flex flex-col justify-between relative">
               {hasRevenueData ? (
                 <div className="w-full h-full">
-                  <svg viewBox="0 0 500 130" className="w-full h-full overflow-visible">
+                  <svg viewBox="0 0 500 135" className="w-full h-full overflow-visible">
                     <defs>
                       <linearGradient id="revenueAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="var(--nc-accent)" stopOpacity="0.28" />
-                        <stop offset="100%" stopColor="var(--nc-accent)" stopOpacity="0.0" />
+                        <stop offset="0%" style={{ stopColor: 'var(--nc-accent)', stopOpacity: 'var(--nc-chart-area-opacity)' }} />
+                        <stop offset="100%" style={{ stopColor: 'var(--nc-accent)', stopOpacity: 0 }} />
                       </linearGradient>
                     </defs>
 
@@ -694,9 +750,9 @@ export default function DashboardView({
                       return (
                         <g key={idx}>
                           <line 
-                            x1="50" 
+                            x1="64" 
                             y1={y} 
-                            x2="485" 
+                            x2="482" 
                             y2={y} 
                             stroke="var(--nc-chart-grid)" 
                             strokeWidth="1" 
@@ -704,11 +760,11 @@ export default function DashboardView({
                             opacity="1"
                           />
                           <text 
-                            x="45" 
+                            x="54" 
                             y={y + 3} 
                             textAnchor="end" 
                             fill="var(--nc-chart-label)" 
-                            className="text-[9px] font-mono font-bold opacity-85"
+                            className="text-[10px] font-medium tabular-nums opacity-90"
                           >
                             {formatYLabel(maxRevenueValue * (1 - ratio))}
                           </text>
@@ -749,7 +805,7 @@ export default function DashboardView({
                           height="30" 
                           className="pointer-events-none opacity-0 group-hover/dot:opacity-100 transition-opacity duration-150 z-50 overflow-visible"
                         >
-                          <div className="bg-[#181A1F] border border-white/10 text-zinc-100 text-[9px] px-1.5 py-0.5 rounded-lg shadow-lg text-center leading-none font-bold">
+                          <div className="bg-[#181A1F] border border-white/10 text-zinc-100 text-[10px] px-2 py-0.5 rounded-lg shadow-sm text-center leading-tight font-semibold tabular-nums">
                             <span className="block text-zinc-400">{p.label}</span>
                             <span className="block mt-0.5 text-[#D4AF37]">{p.raw}</span>
                           </div>
@@ -762,10 +818,10 @@ export default function DashboardView({
                       <text 
                         key={idx} 
                         x={p.x} 
-                        y="125" 
+                        y="128" 
                         textAnchor="middle" 
                         fill="var(--nc-chart-label)" 
-                        className="text-[9px] font-bold opacity-85"
+                        className="text-[10px] font-medium tabular-nums opacity-90"
                       >
                         {p.label}
                       </text>
@@ -774,7 +830,7 @@ export default function DashboardView({
                 </div>
               ) : (
                 <div className="flex-1 flex flex-col items-center justify-center text-zinc-400 text-sm space-y-2 py-10">
-                  <TrendingUp className="w-8 h-8 text-zinc-300 animate-pulse" />
+                  <TrendingUp className="w-8 h-8 text-zinc-300" />
                   <span className="text-xs font-medium">
                     {timeScale === 'keseluruhan' ? 'Belum ada data pendapatan keseluruhan' :
                      timeScale === 'harian' ? 'Belum ada data pendapatan hari ini' :
@@ -786,7 +842,7 @@ export default function DashboardView({
               )}
             </div>
 
-            <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-[10px] text-zinc-400 font-medium">
+            <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-xs text-zinc-400">
               <span>
                 {timeScale === 'keseluruhan' ? 'Ikhtisar tren pendapatan tahunan keseluruhan.' :
                  timeScale === 'harian' ? 'Ikhtisar tren pendapatan kumulatif per jam.' :
@@ -794,17 +850,14 @@ export default function DashboardView({
                  timeScale === 'bulanan' ? 'Ikhtisar tren pendapatan mingguan bulan ini.' :
                  'Ikhtisar tren pendapatan bulanan tahun ini.'}
               </span>
-              <span className="text-zinc-200 font-bold flex items-center gap-1 uppercase">
-                <Info className="w-3.5 h-3.5 text-[#D4AF37]" /> Sync Engine Connected
-              </span>
             </div>
           </div>
 
           {/* Donut Chart: Top Services */}
-          <div className="bg-[#181A1F] rounded-2xl p-6 border border-white/10 shadow-md flex flex-col justify-between">
+          <div className="bg-[#181A1F] rounded-2xl p-6 border border-white/10 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between">
             <div>
               <div className="flex justify-between items-center mb-4 border-b border-white/10 pb-3">
-                <h3 className="text-sm font-bold text-zinc-100 flex items-center gap-1.5">
+                <h3 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
                   <Award className="w-4 h-4 text-[#D4AF37]" />
                   Layanan Terfavorit
                 </h3>
@@ -855,8 +908,8 @@ export default function DashboardView({
                   </svg>
 
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-widest leading-none">Total</span>
-                    <span className="text-2xl font-bold text-zinc-100 mt-0.5 font-mono">{successTransactionsCount}</span>
+                    <span className="text-[11px] font-medium text-zinc-400 leading-none">Total</span>
+                    <span className="text-2xl font-bold text-zinc-100 mt-1 tabular-nums">{successTransactionsCount}</span>
                   </div>
                 </div>
 
@@ -864,7 +917,7 @@ export default function DashboardView({
                   {topServices.slice(0, 3).map((item, idx) => (
                     <div 
                       key={idx} 
-                      className={`flex items-center justify-between p-1.5 rounded-xl transition-all duration-200 cursor-pointer ${
+                      className={`flex items-center justify-between p-1.5 rounded-xl transition-colors duration-150 cursor-pointer ${
                         hoveredSlice === idx ? 'bg-[#14161A]' : 'hover:bg-[#22252C]/80'
                       }`}
                       onMouseEnter={() => setHoveredSlice(idx)}
@@ -875,11 +928,11 @@ export default function DashboardView({
                           className="w-2.5 h-2.5 rounded-full" 
                           style={{ backgroundColor: item.color }} 
                         />
-                        <span className="text-xs font-semibold text-zinc-300 truncate max-w-[120px]">{item.name}</span>
+                        <span className="text-xs font-medium text-zinc-300 truncate max-w-[120px]">{item.name}</span>
                       </div>
-                      <div className="text-right text-xs">
-                        <span className="font-bold text-zinc-100 font-mono">{item.percentage}%</span>
-                        <span className="text-[10px] text-zinc-400 ml-1 font-normal">({item.count} Sesi)</span>
+                      <div className="text-right text-xs tabular-nums">
+                        <span className="font-semibold text-zinc-100">{item.percentage}%</span>
+                        <span className="text-[11px] text-zinc-400 ml-1 font-normal">({item.count} sesi)</span>
                       </div>
                     </div>
                   ))}
@@ -890,42 +943,42 @@ export default function DashboardView({
 
         </div>
       ) : (
-        <div className="bg-[#181A1F] border border-white/10 rounded-2xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-premium-md">
+        <div className="bg-[#181A1F] border border-white/10 rounded-2xl p-8 text-center space-y-4 max-w-lg mx-auto">
           <Lock className="w-12 h-12 text-[#D4AF37] mx-auto" />
           <h3 className="text-base font-semibold text-zinc-100">Akses Analitik Dibatasi</h3>
           <p className="text-sm text-zinc-100/75 leading-relaxed font-normal">
-            Hanya pengguna dengan peran <strong>Owner/Manager</strong> yang diizinkan untuk melihat data analitik dan finansial.
+            Hanya pengguna dengan peran <strong>Pemilik / Manajer</strong> yang diizinkan untuk melihat data analitik dan finansial.
           </p>
         </div>
       )}
 
       {/* ────────────────── 3. APPOINTMENTS + QUEUE HEALTH + SHIFT OPERATION ────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
         
         {/* Active Shift Controls */}
-        <div className="bg-[#181A1F] rounded-2xl p-6 shadow-premium-md flex flex-col justify-between min-h-[220px]">
+        <div className="bg-[#181A1F] rounded-2xl p-6 border border-white/10 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[210px]">
           <div>
-            <h3 className="text-sm font-semibold text-zinc-100 mb-4 uppercase tracking-wider flex items-center gap-1.5">
+            <h3 className="text-sm font-semibold text-zinc-100 mb-4 flex items-center gap-2">
               <Unlock className="w-4 h-4 text-[#D4AF37]" />
               Shift Kasir Aktif
             </h3>
             {shiftSummary.shiftStatus === 'Open' ? (
-              <div className="space-y-4 text-xs font-semibold text-zinc-100">
+              <div className="space-y-4 text-xs font-medium text-zinc-100">
                 <div className="grid grid-cols-2 gap-3 border-y border-white/10 py-3">
                   <div>
-                    <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">Operator</span>
-                    <span className="font-bold">{shiftSummary.operatorName}</span>
+                    <span className="text-xs text-zinc-400 block">Operator</span>
+                    <span className="font-semibold">{shiftSummary.operatorName}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">Modal Awal</span>
-                    <span className="font-bold font-mono">Rp {shiftSummary.startingCash.toLocaleString('id-ID')}</span>
+                    <span className="text-xs text-zinc-400 block">Modal Awal</span>
+                    <span className="font-semibold tabular-nums">Rp {shiftSummary.startingCash.toLocaleString('id-ID')}</span>
                   </div>
                 </div>
 
                 <div className="flex justify-between items-center bg-[#14161A] p-3.5 rounded-xl border border-white/10">
                   <div>
-                    <span className="text-[9px] font-bold text-zinc-300 uppercase tracking-wider block">Laci Kas Ekspektasi</span>
-                    <span className="text-sm font-bold text-primary font-mono">Rp {shiftSummary.expectedCash.toLocaleString('id-ID')}</span>
+                    <span className="text-xs text-zinc-400 block">Laci Kas Ekspektasi</span>
+                    <span className="text-sm font-bold text-primary tabular-nums">Rp {shiftSummary.expectedCash.toLocaleString('id-ID')}</span>
                   </div>
                   <button 
                     onClick={() => {
@@ -933,7 +986,7 @@ export default function DashboardView({
                       setConfirmChecked(false);
                       setIsCloseShiftModalOpen(true);
                     }}
-                    className="bg-[#D4AF37] text-[#0F1012] hover:bg-opacity-90 text-[10px] font-bold uppercase tracking-wider px-3.5 py-2 rounded-xl transition-all shadow-premium-sm cursor-pointer"
+                    className="bg-[#D4AF37] text-[#0F1012] hover:bg-opacity-90 text-xs font-semibold px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
                   >
                     Tutup Shift
                   </button>
@@ -941,49 +994,48 @@ export default function DashboardView({
               </div>
             ) : (
               <div className="bg-[#14161A] border border-dashed border-white/10 p-6 rounded-xl text-center flex flex-col items-center justify-center gap-2">
-                <Lock className="w-6 h-6 text-zinc-400" />
-                <p className="text-xs text-zinc-300 font-normal">Shift kasir saat ini ditutup.</p>
-                <p className="text-[10px] text-zinc-400">Silakan buka shift kasir di menu Terminal POS untuk melayani transaksi.</p>
+                <Lock className="w-5 h-5 text-zinc-400" />
+                <p className="text-xs text-zinc-300 font-medium">Shift kasir saat ini ditutup.</p>
+                <p className="text-xs text-zinc-400">Buka shift kasir di menu Terminal POS untuk melayani transaksi.</p>
               </div>
             )}
           </div>
         </div>
 
         {/* Sync Status & Queue Health */}
-        <div className="bg-[#181A1F] rounded-2xl p-6 shadow-premium-md flex flex-col justify-between min-h-[220px]">
+        <div className="bg-[#181A1F] rounded-2xl p-6 border border-white/10 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[210px]">
           <div>
-            <h3 className="text-sm font-semibold text-zinc-100 mb-4 uppercase tracking-wider flex items-center gap-1.5">
+            <h3 className="text-sm font-semibold text-zinc-100 mb-4 flex items-center gap-2">
               <Database className="w-4 h-4 text-[#D4AF37]" />
-              Queue Sync Health
+              Antrean Sinkronisasi
             </h3>
-            <div className="space-y-4">
+            <div className="space-y-3.5">
               <div className="bg-[#14161A] p-3.5 rounded-xl border border-white/10 flex justify-between items-center">
                 <div>
-                  <span className="text-[9px] font-bold text-zinc-300 uppercase tracking-wider block">Antrean Lokal</span>
-                  <span className="text-lg font-bold text-zinc-100 font-mono">{queueCount} Records</span>
+                  <span className="text-xs text-zinc-400 block">Antrean Lokal</span>
+                  <span className="text-lg font-bold text-zinc-100 tabular-nums">{queueCount} data</span>
                 </div>
                 {queueCount > 0 && isOnline && (
                   <button 
-                    onClick={() => {
-                      if (typeof window !== 'undefined') {
-                        window.dispatchEvent(new CustomEvent('pos-queue-updated'));
-                      }
-                    }}
-                    className="bg-[#181A1F] border border-white/10 text-zinc-100 hover:bg-[#14161A] text-[10px] font-bold uppercase tracking-wider px-3.5 py-2 rounded-xl transition-all cursor-pointer"
+                    type="button"
+                    onClick={handleSyncQueue}
+                    disabled={isSyncingQueue}
+                    className="bg-[#181A1F] border border-white/10 text-zinc-100 hover:bg-[#14161A] text-xs font-semibold px-3.5 py-2 rounded-xl transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                   >
-                    Sync Queue
+                    <RefreshCw className={`w-3.5 h-3.5 ${isSyncingQueue ? 'animate-spin' : ''}`} />
+                    {isSyncingQueue ? 'Menyinkronkan...' : 'Sinkronkan Antrean'}
                   </button>
                 )}
               </div>
 
               {queueCount > 0 ? (
-                <div className="text-[10px] font-medium text-[#D4A15A] bg-[#14161A] border border-white/10 rounded-xl p-3 leading-relaxed">
-                  ⚠️ Ada {queueCount} data menunggu diunggah. Sinkronisasi otomatis berjalan di latar belakang.
+                <div className="text-xs font-medium text-[#D4A15A] bg-[#14161A] border border-white/10 rounded-xl p-3 leading-relaxed">
+                  Ada {queueCount} data menunggu diunggah. Sinkronisasi otomatis berjalan di latar belakang.
                 </div>
               ) : (
-                <div className="text-[10px] font-semibold text-[#4F8A6B] bg-[#14161A] border border-white/10 rounded-xl p-3 flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#4F8A6B]" />
-                  Semua transaksi tersinkronisasi 100% dengan cloud.
+                <div className="text-xs font-medium text-[#4F8A6B] bg-[#14161A] border border-white/10 rounded-xl p-3 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#4F8A6B] flex-shrink-0" />
+                  Semua transaksi tersinkronisasi penuh dengan cloud.
                 </div>
               )}
             </div>
@@ -991,25 +1043,25 @@ export default function DashboardView({
         </div>
 
         {/* Appointments Booking Stats */}
-        <div className="bg-[#181A1F] rounded-2xl p-6 shadow-premium-md flex flex-col justify-between min-h-[220px]">
+        <div className="md:col-span-2 xl:col-span-1 bg-[#181A1F] rounded-2xl p-6 border border-white/10 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[210px]">
           <div>
-            <h3 className="text-sm font-semibold text-zinc-100 mb-4 uppercase tracking-wider flex items-center gap-1.5">
+            <h3 className="text-sm font-semibold text-zinc-100 mb-4 flex items-center gap-2">
               <CalendarDays className="w-4 h-4 text-[#D4AF37]" />
               Reservasi Hari Ini
             </h3>
-            <div className="grid grid-cols-2 gap-2 text-xs font-semibold text-zinc-100">
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-2 gap-2.5 text-xs font-medium text-zinc-100">
               <div className="bg-[#14161A] p-3 rounded-xl border border-white/10 flex flex-col justify-between">
-                <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider">Total Booking</span>
-                <span className="text-lg font-bold font-mono mt-1">{bookingStats.total}</span>
+                <span className="text-xs text-zinc-400">Total Reservasi</span>
+                <span className="text-lg font-bold tabular-nums mt-1">{bookingStats.total}</span>
               </div>
               <div className="bg-[#14161A] p-3 rounded-xl border border-white/10 flex flex-col justify-between">
-                <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider">Telah Selesai</span>
-                <span className="text-lg font-bold font-mono mt-1 text-[#4F8A6B]">{bookingStats.done}</span>
+                <span className="text-xs text-zinc-400">Telah Selesai</span>
+                <span className="text-lg font-bold tabular-nums mt-1 text-[#4F8A6B]">{bookingStats.done}</span>
               </div>
-              <div className="bg-[#14161A] p-3 rounded-xl border border-white/10 flex flex-col justify-between col-span-2 flex-row items-center justify-between">
+              <div className="bg-[#14161A] p-3 rounded-xl border border-white/10 col-span-2 md:col-span-1 xl:col-span-2 flex items-center justify-between">
                 <div className="flex flex-col">
-                  <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider">Sedang Layanan / Terjadwal</span>
-                  <span className="text-sm font-bold font-mono mt-0.5">
+                  <span className="text-xs text-zinc-400">Sedang Layanan &amp; Terjadwal</span>
+                  <span className="text-sm font-bold tabular-nums mt-0.5">
                     {bookingStats.inProgress} Layanan · {bookingStats.scheduled} Terjadwal
                   </span>
                 </div>
@@ -1022,14 +1074,14 @@ export default function DashboardView({
 
       {/* ────────────────── REKAP KOMISI KAPSTER (OWNER ONLY) ────────────────── */}
       {userRole === 'Owner/Manager' && (
-        <section className="bg-[#181A1F] rounded-2xl p-6 border border-white/10 shadow-md space-y-4">
+        <section className="bg-[#181A1F] rounded-2xl p-6 border border-white/10 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3">
-            <h3 className="text-sm font-semibold text-zinc-100 uppercase tracking-wider flex items-center gap-1.5">
+            <h3 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
               <UserCheck className="w-4 h-4 text-[#D4AF37]" />
               Rekap Komisi Kapster
             </h3>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="status-info border text-[10px] font-bold px-2.5 py-1 rounded-full font-mono uppercase tracking-wide">
+              <span className="bg-[#22252C] text-zinc-300 border border-white/10 text-xs font-medium px-2.5 py-1 rounded-full tabular-nums">
                 Estimasi Komisi {Math.round(DEFAULT_CAPSTER_COMMISSION_RATE * 100)}%
               </span>
               <button
@@ -1063,7 +1115,7 @@ export default function DashboardView({
                   document.body.removeChild(link);
                   URL.revokeObjectURL(url);
                 }}
-                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#22252C] border border-white/10 text-zinc-100 hover:border-[#D4AF37] hover:text-[#D4AF37] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+                className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#22252C] border border-white/10 text-zinc-100 hover:border-[#D4AF37] hover:text-[#D4AF37] text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <Download className="w-3.5 h-3.5 text-[#D4AF37]" />
                 Unduh CSV
@@ -1075,22 +1127,22 @@ export default function DashboardView({
             <div className="overflow-x-auto rounded-xl border border-white/10">
               <table className="w-full text-left border-collapse min-w-[540px]">
                 <thead>
-                  <tr className="bg-[#14161A] border-b border-white/10 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                  <tr className="bg-[#14161A] border-b border-white/10 text-xs font-semibold text-zinc-400">
                     <th className="py-3 px-4">Nama Kapster</th>
                     <th className="py-3 px-4 text-center">Jumlah Layanan</th>
                     <th className="py-3 px-4 text-right">Omzet Layanan</th>
                     <th className="py-3 px-4 text-right">Estimasi Komisi ({Math.round(DEFAULT_CAPSTER_COMMISSION_RATE * 100)}%)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/10 text-xs">
+                <tbody className="divide-y divide-white/10 text-xs tabular-nums">
                   {capsterCommissions.map((item) => (
                     <tr key={item.capsterId} className="nc-row-hover transition-colors">
-                      <td className="py-3 px-4 font-bold text-zinc-100">{item.capsterName}</td>
-                      <td className="py-3 px-4 text-center font-mono text-zinc-200">{item.serviceCount}</td>
-                      <td className="py-3 px-4 text-right font-mono text-zinc-200">
+                      <td className="py-3 px-4 font-semibold text-zinc-100">{item.capsterName}</td>
+                      <td className="py-3 px-4 text-center text-zinc-200">{item.serviceCount}</td>
+                      <td className="py-3 px-4 text-right text-zinc-200">
                         Rp {item.grossRevenue.toLocaleString('id-ID')}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono font-extrabold text-[#D4AF37]">
+                      <td className="py-3 px-4 text-right font-bold text-[#D4AF37]">
                         Rp {item.estimatedCommission.toLocaleString('id-ID')}
                       </td>
                     </tr>
@@ -1110,43 +1162,88 @@ export default function DashboardView({
 
       {/* ────────────────── TIP KAPSTER & KAS KELUAR HARI INI (OWNER ONLY) ────────────────── */}
       {userRole === 'Owner/Manager' && (
-        <section className="bg-[#181A1F] rounded-2xl p-6 border border-white/10 shadow-md space-y-4">
+        <section className="bg-[#181A1F] rounded-2xl p-6 border border-white/10 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
-            <h3 className="text-sm font-semibold text-zinc-100 uppercase tracking-wider flex items-center gap-1.5">
+            <h3 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
               <Coins className="w-4 h-4 text-[#D4AF37]" />
               Tip Kapster &amp; Kas Keluar Hari Ini
             </h3>
-            <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">
-              Terpisah dari Omset Penjualan
-            </span>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="text-xs text-zinc-400">
+                Terpisah dari omset penjualan
+              </span>
+              <button
+                type="button"
+                disabled={opsTipsCount === 0 && opsPettyCount === 0}
+                onClick={() => {
+                  const escapeCsv = (val: string | number) => {
+                    let str = String(val ?? '');
+                    if (typeof val === 'string' && /^[=+\-@]/.test(str)) {
+                      str = `'${str}`;
+                    }
+                    return `"${str.replace(/"/g, '""')}"`;
+                  };
+                  const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+                  const header = ['Tipe', 'Waktu', 'Kategori / Kapster', 'Catatan', 'Pencatat', 'Nominal (IDR)'];
+                  const pettyRows = getTodayPettyCashList().map((p) => [
+                    escapeCsv('Kas Keluar'),
+                    escapeCsv(new Date(p.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })),
+                    escapeCsv(p.category),
+                    escapeCsv(p.note),
+                    escapeCsv(p.operatorName || 'Kasir'),
+                    escapeCsv(p.amount),
+                  ]);
+                  const tipRows = getTodayTipsList().map((t) => [
+                    escapeCsv('Tip Kapster'),
+                    escapeCsv(new Date(t.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })),
+                    escapeCsv(t.capsterName),
+                    escapeCsv(t.note || '-'),
+                    escapeCsv('-'),
+                    escapeCsv(t.amount),
+                  ]);
+                  const csvContent = [header.join(','), ...pettyRows.map((r) => r.join(',')), ...tipRows.map((r) => r.join(','))].join('\n');
+                  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `kas-keluar-tip-noircut-${todayStr}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl bg-[#22252C] border border-white/10 text-zinc-200 hover:border-[#D4AF37] hover:text-[#D4AF37] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Unduh CSV
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="bg-[#14161A] border border-white/10 rounded-xl p-4 flex items-center justify-between gap-3">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                <span className="text-xs font-medium text-zinc-400 block">
                   Total Tip Kapster
                 </span>
-                <span className="text-lg font-extrabold font-mono text-zinc-100 mt-1 block">
+                <span className="text-lg font-bold tabular-nums text-zinc-100 mt-1 block">
                   Rp {opsTipsTotal.toLocaleString('id-ID')}
                 </span>
               </div>
-              <span className="status-success border text-[10px] font-bold px-2.5 py-1 rounded-full font-mono">
-                {opsTipsCount} Catatan
+              <span className="bg-[#22252C] text-zinc-300 border border-white/10 text-xs font-medium px-2.5 py-1 rounded-full tabular-nums">
+                {opsTipsCount} catatan
               </span>
             </div>
 
             <div className="bg-[#14161A] border border-white/10 rounded-xl p-4 flex items-center justify-between gap-3">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                <span className="text-xs font-medium text-zinc-400 block">
                   Total Kas Keluar (Petty Cash)
                 </span>
-                <span className="text-lg font-extrabold font-mono text-zinc-100 mt-1 block">
+                <span className="text-lg font-bold tabular-nums text-zinc-100 mt-1 block">
                   Rp {opsPettyTotal.toLocaleString('id-ID')}
                 </span>
               </div>
-              <span className="status-warning border text-[10px] font-bold px-2.5 py-1 rounded-full font-mono">
-                {opsPettyCount} Pengeluaran
+              <span className="bg-[#22252C] text-zinc-300 border border-white/10 text-xs font-medium px-2.5 py-1 rounded-full tabular-nums">
+                {opsPettyCount} pengeluaran
               </span>
             </div>
           </div>
@@ -1155,17 +1252,17 @@ export default function DashboardView({
 
       {/* ────────────────── SRE TELEMETRY COLLAPSIBLE PANEL ────────────────── */}
       {userRole === 'Owner/Manager' && systemDiagnostics !== null && (
-        <section className="bg-[#181A1F] border border-white/10 rounded-2xl p-4 shadow-premium-sm">
+        <section className="bg-[#181A1F] border border-white/10 rounded-2xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
           <button 
             onClick={() => setIsSystemDiagnosticsOpen(!isSystemDiagnosticsOpen)}
-            className="w-full flex justify-between items-center text-xs font-bold text-zinc-100 uppercase tracking-wider cursor-pointer"
+            className="w-full flex justify-between items-center text-xs font-semibold text-zinc-100 cursor-pointer"
           >
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4.5 h-4.5 text-[#C5A880]" />
-              <span>SRE Diagnostics &amp; Telemetry Panel</span>
+              <ShieldCheck className="w-4 h-4 text-[#C5A880]" />
+              <span>Panel Diagnostik &amp; Telemetri Sistem</span>
             </div>
-            <div className="flex items-center gap-2 bg-[#14161A] border border-white/10 px-2.5 py-1 rounded-xl text-[9px]">
-              OWNER MODE
+            <div className="flex items-center gap-2 bg-[#14161A] border border-white/10 px-2.5 py-1 rounded-xl text-[11px] font-medium text-zinc-300">
+              Mode Pemilik
               {isSystemDiagnosticsOpen ? <ChevronUp className="w-3.5 h-3.5 text-[#C5A880]" /> : <ChevronDown className="w-3.5 h-3.5 text-[#C5A880]" />}
             </div>
           </button>
@@ -1257,11 +1354,20 @@ export default function DashboardView({
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-zinc-300 font-normal">Modal Awal:</span>
-                  <span className="font-bold font-mono">Rp {shiftSummary.startingCash.toLocaleString('id-ID')}</span>
+                  <span className="font-bold tabular-nums">Rp {shiftSummary.startingCash.toLocaleString('id-ID')}</span>
                 </div>
+                {(() => {
+                  const shiftPetty = shiftSummary?.id ? getTodayPettyCashTotal(shiftSummary.id) : opsPettyTotal;
+                  return shiftPetty > 0 ? (
+                    <div className="flex justify-between items-center">
+                      <span className="text-zinc-300 font-normal">Kas Keluar Shift Ini:</span>
+                      <span className="font-semibold tabular-nums text-rose-400">- Rp {shiftPetty.toLocaleString('id-ID')}</span>
+                    </div>
+                  ) : null;
+                })()}
                 <div className="flex justify-between items-center border-t border-white/10 pt-2">
-                  <span className="text-zinc-300 font-normal font-bold">Ekspektasi Uang di Laci:</span>
-                  <span className="font-bold text-primary font-mono text-sm">Rp {shiftSummary.expectedCash.toLocaleString('id-ID')}</span>
+                  <span className="text-zinc-300 font-bold">Ekspektasi Uang di Laci:</span>
+                  <span className="font-bold text-[#D4AF37] tabular-nums text-sm">Rp {shiftSummary.expectedCash.toLocaleString('id-ID')}</span>
                 </div>
               </div>
 

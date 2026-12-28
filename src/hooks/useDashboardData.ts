@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getStorageAdapter, loadActiveShift, detectClockDrift } from '../utils/storageEngine';
+import { getStorageAdapter, loadActiveShift, saveActiveShift, clearActiveShift, detectClockDrift } from '../utils/storageEngine';
 import { getSystemStateSnapshot } from '../utils/observability';
 import { runIntegrityCheck } from '../utils/integrityChecker';
 
@@ -49,7 +49,46 @@ export function useDashboardData(isOnline: boolean, userRole: string) {
 
       setOfflineQueue(queueItems || []);
       setQuarantinedCount(quarantinedItems?.length || 0);
-      setActiveShift(shiftData);
+
+      let resolvedShift = shiftData;
+      const hasPendingClose = (queueItems || []).some((q: any) => q.type === 'CLOSE_CASH_SHIFT');
+      if (isOnline && !hasPendingClose) {
+        try {
+          const { supabase } = await import('../lib/supabaseClient');
+          if (resolvedShift?.id) {
+            const { data: serverShift } = await supabase
+              .from('cash_shifts')
+              .select('*')
+              .eq('id', resolvedShift.id)
+              .maybeSingle();
+            if (serverShift?.status === 'Closed') {
+              resolvedShift = null;
+              await clearActiveShift();
+            } else if (serverShift) {
+              resolvedShift = serverShift;
+              await saveActiveShift(serverShift);
+            }
+          } else {
+            const startOfTodayJakarta = getAsiaJakartaStartOfDay();
+            const { data: openShift } = await supabase
+              .from('cash_shifts')
+              .select('*')
+              .eq('status', 'Open')
+              .gte('start_time', startOfTodayJakarta)
+              .order('start_time', { ascending: false })
+              .limit(1)
+              .maybeSingle();
+            if (openShift) {
+              resolvedShift = openShift;
+              await saveActiveShift(openShift);
+            }
+          }
+        } catch {
+          // Keep local shift if server check fails
+        }
+      }
+
+      setActiveShift(resolvedShift);
 
       // 2. Role-Gated Telemetry Queries (Skipped for Cashiers)
       if (isOwner) {
