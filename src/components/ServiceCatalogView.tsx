@@ -1,18 +1,14 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   Plus, 
   Search, 
   Trash2, 
-  Edit, 
   X, 
-  Info, 
   AlertCircle,
-  Scissors,
-  Bookmark,
-  Sparkles,
-  Wifi
+  Scissors
 } from 'lucide-react';
 import { Treatment } from '../types';
+import { CategoryFilterPopover } from './ui/CategoryFilterPopover';
 
 interface ServiceCatalogViewProps {
   treatments: Treatment[];
@@ -22,11 +18,17 @@ interface ServiceCatalogViewProps {
 }
 
 export default function ServiceCatalogView({ treatments, onAddTreatment, onDeleteTreatment, userRole }: ServiceCatalogViewProps) {
+  const PAGE_SIZE = 24;
   const [activeCategory, setActiveCategory] = useState('Semua');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [isSaving, setIsSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [searchTerm, activeCategory]);
 
   // Form states
   const [formData, setFormData] = useState<{
@@ -42,9 +44,6 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
     duration: 60,
     description: ''
   });
-
-  // Categories list
-  const categories = ['Semua', 'Hair Care', 'Reflexology', 'Body Massage'];
 
   // Handle inputs
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -64,9 +63,10 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
   // Search & Filter Memo
   const filteredTreatments = useMemo(() => {
     return treatments.filter(t => {
+      const cat = (t.kategori || '').trim();
       const matchesSearch = t.nama_layanan.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                            t.kategori.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchesCategory = activeCategory === 'Semua' || t.kategori === activeCategory;
+                            cat.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesCategory = activeCategory === 'Semua' || cat === activeCategory;
       return matchesSearch && matchesCategory;
     });
   }, [treatments, activeCategory, searchTerm]);
@@ -121,83 +121,86 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
   };
 
   return (
-    <div className="space-y-6 font-sans" id="service-catalog-view">
+    <div className="space-y-5 font-sans" id="service-catalog-view">
       {/* Header Panel */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-[#181A1F] rounded-2xl p-5 shadow-premium-sm border border-white/10">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-[#181A1F] rounded-2xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] border border-white/10">
         <div>
-          <h2 className="text-lg font-bold text-zinc-100 tracking-tight">Service Catalog</h2>
-          <p className="text-[11px] text-zinc-300 font-medium mt-0.5">Manage layanan details, categories, durations, and price policies.</p>
+          <h2 className="text-lg font-bold text-zinc-100 tracking-tight">Katalog Layanan</h2>
+          <p className="text-xs text-zinc-400 mt-0.5">Kelola detail layanan, kategori, durasi, dan harga jual.</p>
         </div>
 
         {userRole !== 'Terapis' ? (
           <button 
             onClick={handleOpenDrawer}
-            className="flex items-center gap-1.5 px-4 py-2 bg-[#D4AF37] text-[#0F1012] hover:bg-[#E5C158] hover:shadow-premium-md transition-all font-bold rounded-xl shadow-premium-sm text-xs cursor-pointer h-9"
+            className="flex items-center gap-1.5 px-4 py-2 bg-[#D4AF37] text-[#0F1012] hover:bg-[#E5C158] transition-colors font-semibold rounded-xl text-xs cursor-pointer h-9"
           >
             <Plus className="w-4 h-4" />
-            Add New Service
+            Tambah Layanan
           </button>
         ) : (
-          <div className="text-[10px] bg-[#22252C] text-zinc-400 border border-white/10 px-3 py-2 rounded-xl font-bold opacity-60 self-end">
-            Catalog locked (Kapster Mode)
+          <div className="text-xs bg-[#22252C] text-zinc-400 border border-white/10 px-3 py-2 rounded-xl font-medium opacity-60 self-end">
+            Katalog terkunci (Mode Kapster)
           </div>
         )}
       </div>
 
-      {/* Nav Tabs & Search bar */}
-      <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 border-b border-white/10">
-        <div className="flex gap-4 md:gap-6 -mb-[1px] overflow-x-auto w-full md:w-auto">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setActiveCategory(cat)}
-              className={`font-bold text-xs pb-3.5 px-2 whitespace-nowrap transition-all border-b-2 cursor-pointer ${
-                activeCategory === cat ? 'text-[#D4AF37] border-[#D4AF37]' 
-                  : 'text-zinc-400 border-transparent hover:text-[#D4AF37]'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-
-        <div className="relative w-full md:w-64 pb-2.5 md:pb-0">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#D4AF37] w-3.5 h-3.5" />
+      {/* Search & Category Filter Toolbar */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <div className="relative flex-1 min-w-0">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#D4AF37] w-4 h-4" />
           <input 
             type="text"
             placeholder="Cari layanan..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-[#181A1F] border border-white/10 rounded-xl py-2 pl-9 pr-4 text-xs font-semibold focus:outline-none focus:border-[#D4AF37] text-zinc-100 placeholder:text-zinc-300"
+            className="w-full min-h-[42px] bg-[#181A1F] border border-white/10 rounded-xl py-2 pl-10 pr-4 text-xs font-medium focus:outline-none focus:border-[#D4AF37] text-zinc-100 placeholder:text-zinc-400"
           />
+        </div>
+
+        <div className="flex items-center justify-between sm:justify-end gap-3 flex-shrink-0">
+          <CategoryFilterPopover
+            treatments={treatments}
+            activeCategory={activeCategory}
+            onChange={setActiveCategory}
+          />
+          <div className="flex items-center gap-2.5 text-xs whitespace-nowrap">
+            <span className="font-medium text-zinc-400 tabular-nums">
+              {filteredTreatments.length} layanan
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-medium text-emerald-500">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              Siap Offline
+            </span>
+          </div>
         </div>
       </div>
 
       {/* Grid of Layanan Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-        {filteredTreatments.map((layanan) => (
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {filteredTreatments.slice(0, visibleCount).map((layanan) => (
           <div 
             key={layanan.id} 
-            className="bg-[#181A1F] border border-white/10 rounded-2xl p-6 shadow-premium-sm hover:shadow-premium-md hover:scale-[1.01] transition-all duration-300 relative overflow-hidden group flex flex-col justify-between"
+            className="bg-[#181A1F] border border-white/10 rounded-2xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:border-[#D4AF37]/40 transition-colors duration-150 relative group flex flex-col justify-between gap-2.5"
           >
-            <div>
-              <div className="flex justify-between items-start mb-4">
-                <span className={`px-2.5 py-1 rounded-md text-[9px] font-bold tracking-wider uppercase border ${
-                  layanan.kategori === 'Hair Care' 
-                    ? 'bg-[#22252C] text-zinc-100 border-white/10' 
-                    : layanan.kategori === 'Reflexology' 
-                    ? 'bg-[#14161A] text-zinc-100 border-white/10' 
-                    : 'bg-emerald-50 text-emerald-800 border-emerald-250'
-                }`}>
-                  {layanan.kategori}
-                </span>
+            <div className="space-y-1.5">
+              <div className="flex justify-between items-center gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="bg-[var(--nc-elevated)] text-[var(--nc-text-muted)] text-[11px] font-medium px-2 py-0.5 rounded-md truncate">
+                    {layanan.kategori}
+                  </span>
+                  {layanan.duration ? (
+                    <span className="text-[11px] text-[var(--nc-text-muted)] tabular-nums flex-shrink-0">
+                      {layanan.duration} mnt
+                    </span>
+                  ) : null}
+                </div>
 
                 {userRole !== 'Terapis' && (
-                  <div className="flex gap-1 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="flex gap-1 md:opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
                     <button 
                       onClick={() => onDeleteTreatment(layanan.id)}
-                      className="p-1.5 text-rose-500 hover:text-white rounded-lg hover:bg-rose-500 cursor-pointer transition-colors"
-                      title="Delete Layanan"
+                      className="p-1 text-rose-500 hover:text-white rounded-lg hover:bg-rose-500 cursor-pointer transition-colors"
+                      title="Hapus Layanan"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -205,18 +208,21 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
                 )}
               </div>
 
-              <h3 className="text-sm font-bold text-zinc-100 mb-2">{layanan.nama_layanan}</h3>
-              <p className="text-xs text-zinc-300 mb-4 leading-relaxed font-semibold">{layanan.description}</p>
+              <h3 className="text-sm font-bold text-zinc-100 leading-snug line-clamp-2">
+                {layanan.nama_layanan}
+              </h3>
+
+              {layanan.description ? (
+                <p className="text-xs text-[var(--nc-text-muted)] leading-relaxed line-clamp-2">
+                  {layanan.description}
+                </p>
+              ) : null}
             </div>
 
-            <div className="flex items-center justify-between border-t border-white/10/60 pt-4.5 mt-4">
-              <span className="text-xs font-bold text-[#D4AF37] font-mono bg-[#22252C] px-2.5 py-1 rounded-md border border-white/10">
+            <div className="flex items-center justify-between pt-2 border-t border-white/10">
+              <span className="text-[15px] font-semibold text-[#D4AF37] tabular-nums">
                 Rp {layanan.harga_jual.toLocaleString('id-ID')}
               </span>
-              <div className="flex items-center gap-1.5 text-emerald-600 font-bold" title="Offline Available">
-                <Wifi className="w-3.5 h-3.5" />
-                <span className="text-[9px] uppercase tracking-wider">Offline Ok</span>
-              </div>
             </div>
           </div>
         ))}
@@ -228,6 +234,22 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
         )}
       </div>
 
+      {/* Load More Controls */}
+      {visibleCount < filteredTreatments.length && (
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-white/10">
+          <p className="text-xs font-medium text-zinc-400 tabular-nums">
+            Menampilkan {Math.min(visibleCount, filteredTreatments.length)} dari {filteredTreatments.length} layanan
+          </p>
+          <button
+            type="button"
+            onClick={() => setVisibleCount(filteredTreatments.length)}
+            className="min-h-[42px] px-4 py-2 rounded-xl bg-[#181A1F] border border-white/10 text-zinc-200 hover:border-[#D4AF37]/50 hover:text-zinc-100 text-xs font-semibold tabular-nums transition-colors cursor-pointer"
+          >
+            Tampilkan semua ({filteredTreatments.length - visibleCount} layanan lagi)
+          </button>
+        </div>
+      )}
+
       {/* Drawer Overlay Modal */}
       {isDrawerOpen && (
         <div className="fixed inset-0 z-50 flex justify-end">
@@ -237,56 +259,58 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
           />
 
           {/* Form Panel */}
-          <div className="relative w-full max-w-[460px] h-full bg-[#181A1F] shadow-premium-lg flex flex-col border-l border-white/10 rounded-l-3xl overflow-hidden anim-slide-in">
+          <div className="relative w-full max-w-[460px] h-full bg-[#181A1F] shadow-sm flex flex-col border-l border-white/10 rounded-none md:rounded-l-2xl overflow-hidden anim-slide-in">
             {/* Header */}
-            <div className="flex justify-between items-center px-8 py-6 border-b border-white/10 bg-[#14161A]">
+            <div className="flex justify-between items-center px-6 py-4 border-b border-white/10 bg-[#181A1F]">
               <h2 className="text-base font-bold text-zinc-100 flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-[#D4AF37]" />
+                <Scissors className="w-5 h-5 text-[#D4AF37]" />
                 Tambah Layanan Baru
               </h2>
               <button 
+                type="button"
+                aria-label="Tutup panel layanan"
                 onClick={() => setIsDrawerOpen(false)}
-                className="text-zinc-400 hover:text-zinc-100 transition-colors p-1.5 rounded-full hover:bg-[#14161A] cursor-pointer"
+                className="w-9 h-9 flex items-center justify-center text-zinc-400 hover:text-zinc-100 transition-colors rounded-xl hover:bg-[#22252C] cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Form */}
             <form onSubmit={handleSubmit} className="flex-grow flex flex-col justify-between overflow-hidden">
-              <div className="flex-1 overflow-y-auto px-8 py-6 space-y-5 text-xs">
+              <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4 text-xs">
                 {submitError && (
-                  <div className="bg-red-50 border border-red-200 p-3.5 rounded-xl text-red-950 font-bold flex flex-col gap-1 mt-1">
-                    <span className="flex items-center gap-1.5 text-red-700 text-[10px] uppercase tracking-widest font-bold">
-                      <AlertCircle className="w-4 h-4 text-red-600" />
-                      Gagal Menyimpan!
+                  <div className="status-error border p-3.5 rounded-xl font-semibold flex flex-col gap-1 mt-1">
+                    <span className="flex items-center gap-1.5 text-xs font-bold">
+                      <AlertCircle className="w-4 h-4" />
+                      Gagal menyimpan
                     </span>
-                    <p className="text-[11px] font-bold leading-relaxed">{submitError}</p>
+                    <p className="text-xs font-medium leading-relaxed">{submitError}</p>
                   </div>
                 )}
 
                 {/* Field: Service Name */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-zinc-100 uppercase tracking-wider">Nama Layanan *</label>
+                  <label className="block text-xs font-medium text-zinc-100">Nama Layanan *</label>
                   <input 
                     type="text"
                     required
                     name="nama_layanan"
                     value={formData.nama_layanan}
                     onChange={handleInputChange}
-                    placeholder="Contoh: Signature Hair Spa"
-                    className="w-full bg-[#22252C] border border-white/10 rounded-xl px-4 py-3 font-semibold text-xs text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] shadow-premium-sm transition-all"
+                    placeholder="Contoh: Signature Haircut"
+                    className="w-full bg-[#22252C] border border-white/10 rounded-xl px-4 py-3 font-medium text-xs text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] transition-colors"
                   />
                 </div>
 
                 {/* Field: Category */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-zinc-100 uppercase tracking-wider">Kategori *</label>
+                  <label className="block text-xs font-medium text-zinc-100">Kategori *</label>
                   <select 
                     name="kategori"
                     value={formData.kategori}
                     onChange={handleInputChange}
-                    className="w-full bg-[#22252C] border border-white/10 rounded-xl px-4 py-3 font-semibold text-xs text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] shadow-premium-sm transition-all cursor-pointer"
+                    className="w-full bg-[#22252C] border border-white/10 rounded-xl px-4 py-3 font-medium text-xs text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] transition-colors cursor-pointer"
                   >
                     <option value="Hair Care">Hair Care</option>
                     <option value="Reflexology">Reflexology</option>
@@ -296,7 +320,7 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
 
                 {/* Field: Price */}
                 <div className="space-y-1.5 relative">
-                  <label className={`block text-[10px] font-bold uppercase tracking-wider ${showPriceError ? 'text-red-500' : 'text-zinc-100'}`}>
+                  <label className={`block text-xs font-medium ${showPriceError ? 'text-red-500' : 'text-zinc-100'}`}>
                     Harga Jual (IDR) *
                   </label>
                   <div className="relative">
@@ -308,9 +332,9 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
                       placeholder="0"
                       value={formData.harga_jual}
                       onChange={handleInputChange}
-                      className={`w-full rounded-xl pl-10 pr-10 py-3 text-xs font-semibold focus:outline-none transition-all ${
+                      className={`w-full min-h-[44px] rounded-xl pl-10 pr-10 py-2.5 text-xs font-semibold tabular-nums focus:outline-none transition-all ${
                         showPriceError 
-                          ? 'bg-red-50/50 border-2 border-red-500 text-red-900 focus:ring-2 focus:ring-red-200' 
+                          ? 'bg-red-500/10 border border-red-500/60 text-red-400 focus:ring-2 focus:ring-red-500/20' 
                           : 'bg-[#22252C] focus:bg-[#181A1F] border border-white/10 text-zinc-100 focus:border-[#D4AF37]'
                       }`}
                     />
@@ -321,56 +345,56 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
                     )}
                   </div>
                   {showPriceError && (
-                    <p className="text-xs text-red-600 bg-red-50/70 border border-red-100 p-3 rounded-xl mt-1.5 font-bold flex items-center gap-1.5">
-                      <AlertCircle className="w-3.5 h-3.5 text-red-600 flex-shrink-0" />
-                      Harga mustahil: Nilai minus atau nol dilarang oleh aturan Supabase Catalog.
+                    <p className="text-xs status-error border p-3 rounded-xl mt-1.5 font-medium flex items-center gap-1.5">
+                      <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                      Harga mustahil: Nilai minus atau nol dilarang oleh aturan katalog.
                     </p>
                   )}
                 </div>
 
                 {/* Field: Duration */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-100">Durasi Pengerjaan (Menit)</label>
+                  <label className="block text-xs font-medium text-zinc-100">Durasi Pengerjaan (Menit)</label>
                   <input 
                     type="number"
                     name="duration"
                     value={formData.duration}
                     onChange={handleInputChange}
                     placeholder="60"
-                    className="w-full bg-[#22252C] border border-white/10 rounded-xl px-4 py-3 text-xs font-semibold text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] shadow-premium-sm transition-all"
+                    className="w-full bg-[#22252C] border border-white/10 rounded-xl px-4 py-3 text-xs font-medium tabular-nums text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] transition-colors"
                   />
                 </div>
 
                 {/* Field: Description */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-100">Deskripsi Layanan</label>
+                  <label className="block text-xs font-medium text-zinc-100">Deskripsi Layanan</label>
                   <textarea 
                     name="description"
                     rows={3}
                     value={formData.description}
                     onChange={handleInputChange}
                     placeholder="Masukkan deskripsi teknik kerja..."
-                    className="w-full bg-[#22252C] border border-white/10 rounded-xl px-4 py-3 text-xs font-semibold text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] resize-none transition-all shadow-premium-sm"
+                    className="w-full bg-[#22252C] border border-white/10 rounded-xl px-4 py-3 text-xs font-medium text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] resize-none transition-colors"
                   />
                 </div>
               </div>
 
               {/* Drawer Footer */}
-              <div className="px-8 py-6 border-t border-white/10 flex justify-end gap-3.5 bg-[#14161A]">
+              <div className="px-6 py-4 border-t border-white/10 flex justify-end gap-3 bg-[#181A1F]">
                 <button 
                   type="button"
                   onClick={() => setIsDrawerOpen(false)}
-                  className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-zinc-300 border border-white/10 hover:bg-[#22252C] transition-colors"
+                  className="min-h-[44px] px-5 py-2.5 rounded-xl font-semibold text-xs text-zinc-300 border border-white/10 hover:bg-[#22252C] transition-colors cursor-pointer"
                 >
                   Batal
                 </button>
                 <button 
                   type="submit"
                   disabled={isPriceInvalid || isSaving}
-                  className={`px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-white transition-all cursor-pointer ${
+                  className={`min-h-[44px] px-5 py-2.5 rounded-xl font-semibold text-xs transition-colors ${
                     isPriceInvalid || isSaving
-                      ? 'bg-zinc-200 text-zinc-400 border border-white/10 cursor-not-allowed opacity-50 shadow-none' 
-                      : 'bg-[#D4AF37] hover:bg-[#E5C158] shadow-premium-sm hover:shadow-premium-md'
+                      ? 'bg-[var(--nc-elevated)] text-[var(--nc-text-muted)] border border-[var(--nc-border)] cursor-not-allowed' 
+                      : 'bg-[#D4AF37] text-[#0F1012] hover:bg-[#E5C158] cursor-pointer'
                   }`}
                 >
                   {isSaving ? 'Menyimpan...' : 'Simpan Layanan'}

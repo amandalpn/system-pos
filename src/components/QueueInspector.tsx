@@ -169,34 +169,34 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
   };
 
   return (
-    <div className="bg-[#181A1F] border border-white/10 rounded-2xl shadow-premium-md overflow-hidden flex flex-col font-sans">
+    <div className="bg-[#181A1F] border border-white/10 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.04)] overflow-hidden flex flex-col font-sans">
       {/* Header */}
-      <div className="bg-[#181A1F] border-b border-white/10/60 px-6 py-4.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="bg-[#181A1F] border-b border-white/10 px-6 py-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#FFF0F2] flex items-center justify-center text-[#D4AF37]">
+          <div className="w-10 h-10 rounded-xl bg-[#22252C] border border-white/10 flex items-center justify-center text-[#D4AF37]">
             <Database className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-zinc-100 uppercase tracking-wider">Queue Inspector</h3>
-            <p className="text-[11px] text-zinc-300 font-semibold mt-0.5">Offline-first sync buffer controls and latency diagnostics.</p>
+            <h3 className="text-sm font-semibold text-zinc-100">Inspektur Antrean</h3>
+            <p className="text-xs text-zinc-400 mt-0.5">Kontrol buffer sinkronisasi offline dan diagnostik latensi.</p>
           </div>
         </div>
         
         {userRole === 'Owner/Manager' && (
           <div className="flex flex-wrap gap-2">
             {syncState?.frozen && (
-              <span className="bg-rose-50 text-rose-700 border border-rose-250 px-2.5 py-1.5 rounded-xl text-[9px] font-bold uppercase tracking-wider flex items-center gap-1.5 animate-pulse">
+              <span className="status-error border px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5">
                 <ShieldAlert className="w-3.5 h-3.5" />
-                Engine Frozen
+                Mesin Terkunci
               </span>
             )}
             <button
               onClick={handleForceSync}
               disabled={loading || activeQueue.length === 0}
-              className="min-h-[44px] px-4 py-2 bg-[#22252C] text-zinc-100 border border-white/10 hover:border-[#D4AF37] hover:text-[#D4AF37] disabled:opacity-45 transition-colors rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm"
+              className="min-h-[42px] px-4 py-2 bg-[#22252C] text-zinc-100 border border-white/10 hover:border-[#D4AF37] hover:text-[#D4AF37] disabled:opacity-45 transition-colors rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Force Sync
+              Sinkronkan Sekarang
             </button>
           </div>
         )}
@@ -206,15 +206,15 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
       <div className="flex border-b border-white/10 bg-[#14161A] px-4">
         <button
           onClick={() => setActiveTab('active')}
-          className={`px-4 py-3.5 text-xs font-bold cursor-pointer border-b-2 transition-all flex items-center gap-1.5 ${
+          className={`px-4 py-3 text-xs font-semibold cursor-pointer border-b-2 transition-colors flex items-center gap-1.5 ${
             activeTab === 'active' 
               ? 'border-[#D4AF37] text-[#D4AF37]' 
               : 'border-transparent text-zinc-400 hover:text-[#D4AF37]'
           }`}
         >
           <Database className="w-3.5 h-3.5" />
-          Active Buffer
-          <span className={`text-[9px] px-1.5 py-0.5 rounded-md font-bold ${
+          Antrean Aktif
+          <span className={`text-[11px] px-1.5 py-0.5 rounded-md font-semibold tabular-nums ${
             activeQueue.length > 0 ? 'bg-[#D4AF37] text-[#0F1012]' : 'bg-[#22252C] text-zinc-300 border border-white/10'
           }`}>
             {activeQueue.length}
@@ -223,16 +223,16 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
 
         <button
           onClick={() => setActiveTab('quarantine')}
-          className={`px-4 py-3.5 text-xs font-bold cursor-pointer border-b-2 transition-all flex items-center gap-1.5 ${
+          className={`px-4 py-3 text-xs font-semibold cursor-pointer border-b-2 transition-colors flex items-center gap-1.5 ${
             activeTab === 'quarantine' 
               ? 'border-[#D4AF37] text-[#D4AF37]' 
               : 'border-transparent text-zinc-400 hover:text-[#D4AF37]'
           }`}
         >
           <AlertTriangle className="w-3.5 h-3.5" />
-          DLQ Quarantine
-          <span className={`text-[9px] px-1.5 py-0.5 rounded-md font-bold ${
-            quarantined.length > 0 ? 'status-error border animate-pulse' : 'bg-[#22252C] text-zinc-300 border border-white/10'
+          Karantina DLQ
+          <span className={`text-[11px] px-1.5 py-0.5 rounded-md font-semibold tabular-nums ${
+            quarantined.length > 0 ? 'status-error border' : 'bg-[#22252C] text-zinc-300 border border-white/10'
           }`}>
             {quarantined.length}
           </span>
@@ -240,14 +240,14 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
 
         <button
           onClick={() => setActiveTab('metrics')}
-          className={`px-4 py-3.5 text-xs font-bold cursor-pointer border-b-2 transition-all flex items-center gap-1.5 ${
+          className={`px-4 py-3 text-xs font-semibold cursor-pointer border-b-2 transition-colors flex items-center gap-1.5 ${
             activeTab === 'metrics' 
               ? 'border-[#D4AF37] text-[#D4AF37]' 
               : 'border-transparent text-zinc-400 hover:text-[#D4AF37]'
           }`}
         >
           <Activity className="w-3.5 h-3.5" />
-          Telemetry Latency
+          Latensi Telemetri
         </button>
       </div>
 
@@ -279,10 +279,10 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
                         </td>
                         <td className="p-3 font-mono text-[10px] text-zinc-400">{item.id.substring(0, 8)}...</td>
                         <td className="p-3">
-                          <span className={`px-2 py-0.5 rounded-md text-[9px] font-bold border ${
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border tabular-nums ${
                             item.retryCount > 0 
-                              ? 'bg-amber-50 text-amber-800 border-amber-200' 
-                              : 'bg-[#EDF6F2] text-[#244A3A] border-[#D2E3DB]'
+                              ? 'status-warning' 
+                              : 'bg-[#22252C] text-zinc-300 border-white/10'
                           }`}>
                             {item.retryCount || 0} / 5
                           </span>
@@ -307,9 +307,9 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
               </div>
             ) : (
               <div className="text-center py-12 bg-[#14161A] border border-dashed border-white/10 rounded-2xl">
-                <CheckCircle className="w-9 h-9 text-[#4F8A6B] mx-auto mb-2" />
-                <h4 className="text-xs font-bold text-zinc-100 uppercase tracking-wider">Sync Queue Empty</h4>
-                <p className="text-[11px] text-zinc-400 font-semibold mt-1">All mutations have been synchronized successfully.</p>
+                <CheckCircle className="w-8 h-8 text-[#4F8A6B] mx-auto mb-2" />
+                <h4 className="text-xs font-semibold text-zinc-100">Antrean Sinkronisasi Kosong</h4>
+                <p className="text-xs text-zinc-400 mt-1">Semua perubahan data telah tersinkronisasi dengan server.</p>
               </div>
             )}
           </div>
@@ -321,28 +321,28 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
             {quarantined.length > 0 ? (
               <div className="space-y-3.5 max-h-80 overflow-y-auto">
                 {quarantined.map((item) => (
-                  <div key={item.queueId} className="border border-rose-200 bg-rose-50/30 rounded-xl p-4 text-xs flex flex-col sm:flex-row justify-between items-start gap-4">
+                  <div key={item.queueId} className="border border-white/10 bg-[#14161A] rounded-xl p-4 text-xs flex flex-col sm:flex-row justify-between items-start gap-4">
                     <div className="space-y-2 flex-grow min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="bg-rose-100 text-rose-800 border border-rose-200 px-2 py-0.5 rounded-md text-[9px] font-bold uppercase font-mono">
+                        <span className="status-error border px-2 py-0.5 rounded-md text-[10px] font-semibold font-mono">
                           {item.type}
                         </span>
-                        <span className="text-[9px] font-bold text-zinc-100 font-mono">
+                        <span className="text-[11px] font-medium text-zinc-200 tabular-nums">
                           QueueID: {item.queueId.substring(0, 8)}...
                         </span>
-                        <span className="text-[9px] font-bold bg-[#22252C] text-zinc-650 px-2 py-0.5 rounded-md border border-white/10 font-mono">
+                        <span className="text-[11px] font-medium bg-[#22252C] text-zinc-300 px-2 py-0.5 rounded-md border border-white/10 tabular-nums">
                           CorrelID: {item.correlationId || 'N/A'}
                         </span>
                       </div>
                       
-                      <div className="text-[10px] font-bold text-rose-950 font-mono bg-[#181A1F] border border-rose-150 p-3 rounded-xl whitespace-pre-wrap max-w-full overflow-x-auto shadow-premium-sm">
-                        <span className="font-bold block text-rose-800 uppercase text-[9px] mb-1">Incident Trace Log:</span>
+                      <div className="text-xs font-medium status-error border p-3 rounded-xl whitespace-pre-wrap max-w-full overflow-x-auto">
+                        <span className="font-semibold block text-xs mb-1">Log Kesalahan:</span>
                         {item.errorLog || item.incident_metadata?.error || 'Unknown Non-Transient Sync error'}
                       </div>
                       
-                      <div className="text-[10px] text-zinc-400 flex gap-4 font-semibold">
-                        <span>Quarantined At: {new Date(item.quarantinedAt).toLocaleString()}</span>
-                        <span>Total Retry Attempts: {item.retryCount}</span>
+                      <div className="text-[11px] text-zinc-400 flex gap-4 font-medium tabular-nums">
+                        <span>Dikuarantina: {new Date(item.quarantinedAt).toLocaleString('id-ID')}</span>
+                        <span>Percobaan Ulang: {item.retryCount}</span>
                       </div>
                     </div>
 
@@ -350,18 +350,18 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
                       <div className="flex gap-2 w-full sm:w-auto flex-row sm:flex-col justify-end flex-shrink-0">
                         <button
                           onClick={() => handleRetryQuarantined(item)}
-                          className="bg-[#181A1F] hover:bg-emerald-600 hover:text-white border border-emerald-200 text-emerald-600 px-3 py-2 rounded-xl text-[9px] font-bold uppercase tracking-wider flex items-center justify-center gap-1 flex-1 sm:flex-initial cursor-pointer transition-all shadow-premium-sm"
+                          className="min-h-[38px] bg-[#22252C] hover:border-[#D4AF37]/50 hover:text-[#D4AF37] border border-white/10 text-zinc-200 px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 flex-1 sm:flex-initial cursor-pointer transition-colors"
                           title="Reset retry count and append back to Active queue"
                         >
                           <Play className="w-3 h-3 fill-current" />
-                          Re-Queue
+                          Coba Lagi
                         </button>
                         <button
                           onClick={() => handleDeleteQuarantined(item.queueId)}
-                          className="bg-[#181A1F] hover:bg-rose-600 hover:text-white border border-rose-200 text-rose-605 px-3 py-2 rounded-xl text-[9px] font-bold uppercase tracking-wider flex items-center justify-center gap-1 flex-1 sm:flex-initial cursor-pointer transition-all shadow-premium-sm"
+                          className="min-h-[38px] bg-[#22252C] status-error border hover:opacity-90 px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 flex-1 sm:flex-initial cursor-pointer transition-opacity"
                         >
                           <Trash2 className="w-3 h-3" />
-                          Discard
+                          Hapus
                         </button>
                       </div>
                     ) : (
@@ -374,9 +374,9 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
               </div>
             ) : (
               <div className="text-center py-12 bg-[#14161A] border border-dashed border-white/10 rounded-2xl">
-                <CheckCircle className="w-9 h-9 text-[#4F8A6B] mx-auto mb-2" />
-                <h4 className="text-xs font-bold text-zinc-100 uppercase tracking-wider">DLQ Healthy &amp; Clear</h4>
-                <p className="text-[11px] text-zinc-400 font-semibold mt-1">No transactions have been quarantined. Zero non-transient mutations.</p>
+                <CheckCircle className="w-8 h-8 text-[#4F8A6B] mx-auto mb-2" />
+                <h4 className="text-xs font-semibold text-zinc-100">Karantina DLQ Bersih</h4>
+                <p className="text-xs text-zinc-400 mt-1">Tidak ada transaksi yang dikarantina.</p>
               </div>
             )}
           </div>
@@ -387,17 +387,17 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
           <div className="space-y-6">
             {/* Counts */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="bg-[#14161A] border border-white/10 rounded-xl p-4 text-center shadow-sm">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Sync Attempts</span>
-                <p className="text-lg font-bold text-zinc-100 mt-1 font-mono">{metrics?.total_sync_attempts || 0}</p>
+              <div className="bg-[#14161A] border border-white/10 rounded-xl p-4 text-center">
+                <span className="text-xs font-medium text-zinc-400">Percobaan Sinkronisasi</span>
+                <p className="text-lg font-bold text-zinc-100 mt-1 tabular-nums">{metrics?.total_sync_attempts || 0}</p>
               </div>
-              <div className="status-success border rounded-xl p-4 text-center shadow-sm">
-                <span className="text-[10px] font-bold uppercase tracking-wider">Successful Syncs</span>
-                <p className="text-lg font-bold mt-1 font-mono">{metrics?.successful_syncs || 0}</p>
+              <div className="status-success border rounded-xl p-4 text-center">
+                <span className="text-xs font-medium">Sinkronisasi Berhasil</span>
+                <p className="text-lg font-bold mt-1 tabular-nums">{metrics?.successful_syncs || 0}</p>
               </div>
-              <div className="bg-[#14161A] border border-white/10 rounded-xl p-4 text-center shadow-sm">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Sync Success Rate</span>
-                <p className="text-lg font-bold text-[#D4AF37] mt-1 font-mono">
+              <div className="bg-[#14161A] border border-white/10 rounded-xl p-4 text-center">
+                <span className="text-xs font-medium text-zinc-400">Tingkat Keberhasilan</span>
+                <p className="text-lg font-bold text-[#D4AF37] mt-1 tabular-nums">
                   {getPercent(metrics?.successful_syncs, metrics?.total_sync_attempts)}%
                 </p>
               </div>
@@ -405,9 +405,9 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
 
             {/* Latency distribution */}
             <div className="space-y-4">
-              <h4 className="text-xs font-bold text-zinc-100 uppercase tracking-wider flex items-center gap-1.5">
+              <h4 className="text-xs font-semibold text-zinc-100 flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-[#D4AF37]" />
-                Latency Distribution Histogram
+                Distribusi Latensi
               </h4>
               
               <div className="space-y-3">
@@ -448,20 +448,20 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
         <div className="border-t status-error px-6 py-4">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
             <div className="space-y-0.5">
-              <p className="text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5">
+              <p className="text-xs font-semibold flex items-center gap-1.5">
                 <ShieldAlert className="w-3.5 h-3.5" />
-                Danger Zone
+                Zona Berbahaya
               </p>
-              <p className="text-xs font-semibold leading-relaxed opacity-90">
-                Permanently deletes the entire active queue and quarantined store. This action cannot be undone.
+              <p className="text-xs font-medium leading-relaxed opacity-90">
+                Menghapus permanen seluruh antrean aktif dan penyimpanan karantina. Tindakan ini tidak dapat dibatalkan.
               </p>
             </div>
             <button
               onClick={handleClearAll}
-              className="flex-shrink-0 min-h-[44px] px-4 py-2 bg-[#181A1F] status-error border hover:opacity-90 transition-opacity rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+              className="flex-shrink-0 min-h-[42px] px-4 py-2 bg-[#181A1F] status-error border hover:opacity-90 transition-opacity rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              Clear Inspector
+              Bersihkan Antrean
             </button>
           </div>
         </div>

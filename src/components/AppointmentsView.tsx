@@ -45,44 +45,32 @@ interface RenderedAppointment {
 // Default seed therapists for offline/demo mode (replaced by DB data in production)
 const DEFAULT_THERAPISTS: Therapist[] = [];
 
-// Pastel colors function for categorizing services
+// Neutral Charcoal Pine & Warm Sand block styles for appointment categories
 const getPastelColor = (category: string) => {
   const cat = category ? category.toLowerCase() : '';
   if (cat.includes('hair')) {
-    // Hair category: soft rose
     return {
       bg: 'bg-[#22252C]',
       border: 'border-white/10',
-      borderLeft: 'border-l-[#EED1D5]',
+      borderLeft: 'border-l-[#D4AF37]',
       text: 'text-zinc-100',
-      badge: 'bg-[#FCE1E5] text-zinc-100 border-[#EED1D5]/40'
+      badge: 'bg-[#181A1F] text-zinc-200 border-white/10'
     };
   } else if (cat.includes('massage') || cat.includes('reflexology') || cat.includes('spa') || cat.includes('layanan')) {
-    // Massage category: soft sage
     return {
-      bg: 'bg-[#EDF6F2]',
-      border: 'border-[#C2DDD0]/60',
-      borderLeft: 'border-l-[#D2E3DB]',
-      text: 'text-[#244A3A]',
-      badge: 'bg-[#DCEEE5] text-[#244A3A] border-[#D2E3DB]/40'
-    };
-  } else if (cat.includes('face') || cat.includes('facial') || cat.includes('care')) {
-    // Facial category: soft lavender
-    return {
-      bg: 'bg-[#F6F0FA]',
-      border: 'border-[#DECBE6]/60',
-      borderLeft: 'border-l-[#E6D8ED]',
-      text: 'text-[#3E2E52]',
-      badge: 'bg-[#EEDEF5] text-[#3E2E52] border-[#E6D8ED]/40'
+      bg: 'bg-[#22252C]',
+      border: 'border-white/10',
+      borderLeft: 'border-l-emerald-600/70',
+      text: 'text-zinc-100',
+      badge: 'bg-[#181A1F] text-zinc-200 border-white/10'
     };
   } else {
-    // Fallback default color
     return {
-      bg: 'bg-[#FAF4F5]',
+      bg: 'bg-[#22252C]',
       border: 'border-white/10',
-      borderLeft: 'border-l-[#D98897]',
+      borderLeft: 'border-l-zinc-400',
       text: 'text-zinc-100',
-      badge: 'bg-[#F2C6CE]/20 text-zinc-100 border-white/10'
+      badge: 'bg-[#181A1F] text-zinc-200 border-white/10'
     };
   }
 };
@@ -279,10 +267,10 @@ export default function AppointmentsView({
   return (
     <div className="space-y-6 font-sans" id="appointments-view">
       {/* Controls Bar & Header */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-[#181A1F] rounded-2xl p-5 shadow-premium-sm border border-white/10">
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-[#181A1F] rounded-2xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] border border-white/10">
         <div>
-          <h2 className="text-lg font-bold text-zinc-100 tracking-tight">Therapist Scheduling Matrix</h2>
-          <p className="text-[11px] text-zinc-300 font-medium mt-0.5">Coordinate client treatments, manage work schedules and mitigate conflict overlaps.</p>
+          <h2 className="text-lg font-bold text-zinc-100 tracking-tight">Matriks Jadwal Kapster</h2>
+          <p className="text-xs text-zinc-400 mt-0.5">Atur jadwal layanan pelanggan, kelola jam kerja kapster, dan cegah bentrok jadwal.</p>
         </div>
 
         <div className="flex flex-wrap gap-2.5 items-center justify-between md:justify-end">
@@ -290,7 +278,7 @@ export default function AppointmentsView({
             <button className="p-1 hover:bg-[#181A1F] rounded-lg transition-colors cursor-pointer text-[#D4AF37]">
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
-            <span className="font-bold text-xs text-zinc-100 px-2 font-mono">{selectedDate}</span>
+            <span className="font-semibold text-xs text-zinc-100 px-2 tabular-nums">{selectedDate}</span>
             <button className="p-1 hover:bg-[#181A1F] rounded-lg transition-colors cursor-pointer text-[#D4AF37]">
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -299,20 +287,20 @@ export default function AppointmentsView({
           <div className="flex gap-1 bg-[#22252C] p-1 rounded-xl border border-white/10">
             <button 
               onClick={() => setViewMode('Hari')}
-              className={`px-3.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+              className={`px-3.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                 viewMode === 'Hari' 
-                  ? 'bg-[#181A1F] shadow-premium-sm text-[#D4AF37] border border-white/10 font-bold' 
-                  : 'text-zinc-100 hover:text-[#D4AF37] opacity-80'
+                  ? 'bg-[#181A1F] text-[#D4AF37] border border-white/10' 
+                  : 'text-zinc-300 hover:text-[#D4AF37]'
               }`}
             >
-              Lanes Hari
+              Tampilan Hari
             </button>
             <button 
               onClick={() => setViewMode('Minggu')}
-              className={`px-3.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+              className={`px-3.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                 viewMode === 'Minggu' 
-                  ? 'bg-[#181A1F] shadow-premium-sm text-[#D4AF37] border border-white/10 font-bold' 
-                  : 'text-zinc-100 hover:text-[#D4AF37] opacity-80'
+                  ? 'bg-[#181A1F] text-[#D4AF37] border border-white/10' 
+                  : 'text-zinc-300 hover:text-[#D4AF37]'
               }`}
             >
               Agenda Minggu
@@ -321,10 +309,10 @@ export default function AppointmentsView({
 
           <button 
             onClick={() => setIsDrawerOpen(true)}
-            className="bg-[#D4AF37] text-[#0F1012] hover:bg-[#E5C158] hover:shadow-premium-md transition-all font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 text-xs shadow-premium-sm cursor-pointer ml-auto md:ml-0"
+            className="bg-[#D4AF37] text-[#0F1012] hover:bg-[#E5C158] transition-colors font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5 text-xs cursor-pointer ml-auto md:ml-0"
           >
             <Plus className="w-4 h-4" />
-            New Booking
+            Buat Jadwal
           </button>
         </div>
       </div>
@@ -429,17 +417,17 @@ export default function AppointmentsView({
           </div>
         </div>
       ) : (
-        <div className="bg-[#181A1F] border border-white/10 rounded-2xl shadow-premium-md overflow-hidden">
+        <div className="bg-[#181A1F] border border-white/10 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.04)] overflow-hidden">
           {/* Matrix Header (X-Axis Resources) */}
           <div className="grid border-b border-white/10 bg-[#14161A]"
             style={{ gridTemplateColumns: `80px repeat(${activeTherapists.length}, 1fr)` }}>
-            <div className="p-4 text-right text-[10px] font-bold text-zinc-400 border-r border-white/10 flex items-end justify-end font-mono">
+            <div className="p-4 text-right text-[11px] font-semibold text-zinc-400 border-r border-white/10 flex items-end justify-end tabular-nums">
               WIB +07
             </div>
             {activeTherapists.map((therapist) => (
-              <div key={therapist.id} className="p-4 text-center border-r border-white/10/40 last:border-r-0">
+              <div key={therapist.id} className="p-4 text-center border-r border-white/10 last:border-r-0">
                 <span className="text-xs font-bold text-zinc-100 block leading-tight">{getTherapistDisplayName(therapist)}</span>
-                <span className="inline-block text-[9px] font-bold text-[#D4AF37] mt-1.5 uppercase tracking-wider bg-[#14161A] px-2 py-0.5 rounded-md border border-white/10/40">
+                <span className="inline-block text-[11px] font-medium text-[#D4AF37] mt-1.5 bg-[#14161A] px-2 py-0.5 rounded-md border border-white/10">
                   Kapster Aktif
                 </span>
               </div>
@@ -458,7 +446,7 @@ export default function AppointmentsView({
 
             {/* Time Labels Column (Y-Axis) */}
             <div className="relative z-10 border-r border-white/10 bg-[#14161A]/5 pt-[40px]">
-              <div className="flex flex-col space-y-[62px] text-right pr-3 text-zinc-100/75 font-bold text-xs font-mono">
+              <div className="flex flex-col space-y-[62px] text-right pr-3 text-zinc-400 font-semibold text-xs tabular-nums">
                 {hours.map((hour, i) => (
                   <span key={i} className="block -translate-y-1/2">{hour}</span>
                 ))}
@@ -523,11 +511,11 @@ export default function AppointmentsView({
         </div>
       )}
 
-      {/* Synchronize Diagnostics Banner */}
-      <div className="bg-[#14161A]/40 p-4 rounded-2xl border border-white/10 flex items-center gap-3 text-xs text-zinc-300 font-semibold">
-        <Info className="w-4.5 h-4.5 text-[#D4AF37] flex-shrink-0" />
+      {/* Calendar Usage Tip */}
+      <div className="bg-[#181A1F] p-3.5 rounded-2xl border border-white/10 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center gap-3 text-xs text-zinc-400">
+        <Info className="w-4 h-4 text-[#D4AF37] flex-shrink-0" />
         <span className="leading-relaxed">
-          <strong>Agenda Sinkronisasi Supabase</strong>: Semua jadwal yang diluncurkan otomatis divalidasi bentrok tabrakan di memori. Klik pada blok jadwal berwarna merah (BENTROK) untuk mensimulasikan kegagalan validasi trigger Cloud RLS.
+          Klik slot waktu atau blok jadwal untuk membuat dan memantau janji temu. Jadwal yang bentrok akan ditandai otomatis.
         </span>
       </div>
 
@@ -539,50 +527,52 @@ export default function AppointmentsView({
             onClick={() => setIsDrawerOpen(false)}
           />
 
-          <div className="relative w-full md:max-w-[460px] h-full bg-[#181A1F] shadow-premium-lg flex flex-col border-l border-white/10 z-10 rounded-t-3xl md:rounded-t-none md:rounded-l-3xl overflow-hidden">
+          <div className="relative w-full md:max-w-[460px] h-full bg-[#181A1F] shadow-sm flex flex-col border-l border-white/10 z-10 rounded-none md:rounded-l-2xl overflow-hidden">
             {/* Header */}
-            <div className="px-8 py-6 border-b border-white/10 flex justify-between items-center bg-[#14161A]">
+            <div className="px-6 py-4 border-b border-white/10 flex justify-between items-center bg-[#181A1F]">
               <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
                 <Calendar className="w-5 h-5 text-[#D4AF37]" />
                 Reservasi Booking Kapster
               </h3>
               <button 
+                type="button"
+                aria-label="Tutup panel jadwal"
                 onClick={() => setIsDrawerOpen(false)}
-                className="text-zinc-400 hover:text-zinc-100 p-1.5 rounded-full hover:bg-[#14161A] transition-colors cursor-pointer"
+                className="w-9 h-9 flex items-center justify-center text-zinc-400 hover:text-zinc-100 rounded-xl hover:bg-[#22252C] transition-colors cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Form */}
             <form onSubmit={handleBookingSubmit} className="flex-grow flex flex-col justify-between overflow-hidden">
-              <div className="px-8 py-6 overflow-y-auto space-y-5 flex-1 text-xs">
+              <div className="px-6 py-5 overflow-y-auto space-y-4 flex-1 text-xs">
                 {/* Check user role */}
                 {userRole === 'Terapis' && (
-                  <div className="bg-amber-50 border border-amber-200 p-3.5 rounded-xl text-amber-950 font-bold mb-2 leading-relaxed">
-                    Review Mode: Anda login sebagai Kapster. Database Row Level Security (RLS) hanya mengizinkan pengamatan matrix; Tombol Submit dikunci.
+                  <div className="status-warning border p-3.5 rounded-xl font-medium mb-2 leading-relaxed">
+                    Mode lihat: Anda login sebagai Kapster. Hanya admin atau kasir yang dapat menambahkan jadwal baru.
                   </div>
                 )}
 
                 {/* Conflict banner warning */}
                 {conflictDetection.isConflict && (
-                  <div className="bg-rose-50 border border-rose-300 p-4 rounded-xl text-rose-950 font-bold flex flex-col gap-1.5">
-                    <span className="flex items-center gap-1.5 text-rose-700 text-[10px] uppercase tracking-widest font-bold">
-                      <AlertTriangle className="w-4 h-4 text-rose-600" />
-                      Tabrakan Overlap Terdeteksi!
+                  <div className="status-error border p-3.5 rounded-xl font-medium flex flex-col gap-1">
+                    <span className="flex items-center gap-1.5 text-xs font-bold">
+                      <AlertTriangle className="w-4 h-4" />
+                      Jadwal bentrok terdeteksi
                     </span>
-                    <p className="text-xs font-semibold leading-relaxed">{conflictDetection.reason}</p>
+                    <p className="text-xs leading-relaxed">{conflictDetection.reason}</p>
                   </div>
                 )}
 
                 {/* Customer Picker */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-zinc-100 tracking-wider">Nama Pelanggan / Nomor HP *</label>
+                  <label className="block text-xs font-medium text-zinc-100">Nama Pelanggan / Nomor HP *</label>
                   {customers && customers.length > 0 ? (
                     <select 
                       value={formData.customerId}
                       onChange={(e) => setFormData(prev => ({ ...prev, customerId: e.target.value, customerName: '' }))}
-                      className="w-full px-4 py-3 bg-[#22252C] border border-white/10 rounded-xl text-xs text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] shadow-premium-sm transition-all"
+                      className="w-full min-h-[44px] px-4 py-2.5 bg-[#22252C] border border-white/10 rounded-xl text-xs font-medium text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] transition-colors"
                     >
                       <option value="">-- Pilih dari Database Pelanggan --</option>
                       {customers.map(c => (
@@ -595,17 +585,17 @@ export default function AppointmentsView({
                       placeholder="Masukkan nama pelanggan baru..."
                       value={formData.customerName}
                       onChange={(e) => setFormData(prev => ({ ...prev, customerName: e.target.value, customerId: '' }))}
-                      className="w-full px-4 py-3 bg-[#22252C] border border-white/10 rounded-xl text-xs text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] shadow-premium-sm transition-all"
+                      className="w-full min-h-[44px] px-4 py-2.5 bg-[#22252C] border border-white/10 rounded-xl text-xs font-medium text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] transition-colors"
                     />
                   )}
                   {formData.customerId === '' && (
-                    <div className="pt-1.5">
+                    <div className="pt-1">
                       <input 
                         type="text"
-                        placeholder="Atau, ketik manual Walk-In Guest..."
+                        placeholder="Atau, ketik manual Walk-in Guest..."
                         value={formData.customerName}
                         onChange={(e) => setFormData(prev => ({ ...prev, customerName: e.target.value, customerId: '' }))}
-                        className="w-full px-4 py-2.5 bg-[#22252C] border border-white/10/70 rounded-xl text-xs text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] transition-all"
+                        className="w-full min-h-[44px] px-4 py-2.5 bg-[#22252C] border border-white/10 rounded-xl text-xs font-medium text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] transition-colors"
                       />
                     </div>
                   )}
@@ -613,21 +603,21 @@ export default function AppointmentsView({
 
                 {/* Therapist Picker */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-zinc-100 tracking-wider">Pilih Kapster Melayani *</label>
+                  <label className="block text-xs font-medium text-zinc-100">Pilih Kapster Melayani *</label>
                   <div className="grid grid-cols-3 gap-2">
                     {activeTherapists.map(t => (
                       <button
                         type="button"
                         key={t.id}
                         onClick={() => setFormData(p => ({ ...p, therapistId: t.id, therapistName: t.nama }))}
-                        className={`p-3.5 border rounded-xl text-center cursor-pointer transition-all flex flex-col items-center justify-center ${
+                        className={`min-h-[48px] p-3 border rounded-xl text-center cursor-pointer transition-colors flex flex-col items-center justify-center ${
                           formData.therapistId === t.id 
-                            ? 'border-[#D4AF37] bg-[#22252C] text-[#D4AF37] font-bold ring-1 ring-[#D98897]/40 shadow-premium-sm' 
-                            : 'border-white/10 text-zinc-100 hover:bg-[#14161A] font-semibold'
+                            ? 'border-[#D4AF37] bg-[#22252C] text-[#D4AF37] font-bold' 
+                            : 'border-white/10 text-zinc-100 hover:bg-[#22252C] font-semibold'
                         }`}
                       >
                         <span className="block text-xs leading-none">{t.nama}</span>
-                        <span className="text-[9px] opacity-75 font-semibold leading-none block mt-1">Kapster</span>
+                        <span className="text-[11px] opacity-75 font-medium leading-none block mt-1">Kapster</span>
                       </button>
                     ))}
                   </div>
@@ -635,12 +625,12 @@ export default function AppointmentsView({
 
                 {/* Layanan / Service Picker */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-zinc-100 tracking-wider">Pilih Jenis Layanan *</label>
+                  <label className="block text-xs font-medium text-zinc-100">Pilih Jenis Layanan *</label>
                   <select
                     value={formData.treatmentId}
                     required
                     onChange={(e) => setFormData(p => ({ ...p, treatmentId: e.target.value }))}
-                    className="w-full px-4 py-3 bg-[#22252C] border border-white/10 rounded-xl text-xs text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] shadow-premium-sm transition-all"
+                    className="w-full min-h-[44px] px-4 py-2.5 bg-[#22252C] border border-white/10 rounded-xl text-xs font-medium text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] transition-colors"
                   >
                     <option value="">-- Pilih Layanan --</option>
                     {activeTreatments.map(t => (
@@ -651,17 +641,17 @@ export default function AppointmentsView({
 
                 {/* Time Slot Picker */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-zinc-100 tracking-wider">Jam Layanan (Mulai) *</label>
+                  <label className="block text-xs font-medium text-zinc-100">Jam Layanan (Mulai) *</label>
                   <div className="grid grid-cols-4 gap-2 max-h-[140px] overflow-y-auto pr-1">
                     {hours.map(h => (
                       <button
                         type="button"
                         key={h}
                         onClick={() => setFormData(p => ({ ...p, timeSlot: h }))}
-                        className={`py-2.5 text-xs font-bold border rounded-xl cursor-pointer transition-all flex items-center justify-center ${
+                        className={`min-h-[40px] py-2 text-xs font-semibold tabular-nums border rounded-xl cursor-pointer transition-colors flex items-center justify-center ${
                           formData.timeSlot === h 
-                            ? 'bg-[#D4AF37] border-[#D4AF37] text-[#0F1012] shadow-premium-sm' 
-                            : 'bg-[#181A1F] border-white/10 text-zinc-100 hover:bg-[#14161A] font-semibold'
+                            ? 'bg-[#D4AF37] border-[#D4AF37] text-[#0F1012]' 
+                            : 'bg-[#181A1F] border-white/10 text-zinc-100 hover:bg-[#22252C]'
                         }`}
                       >
                         {h}
@@ -672,37 +662,37 @@ export default function AppointmentsView({
 
                 {/* Custom Notes */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-zinc-100 tracking-wider">Catatan Alergi / Preferensi Khusus</label>
+                  <label className="block text-xs font-medium text-zinc-100">Catatan Alergi / Preferensi Khusus</label>
                   <textarea 
                     name="notes"
-                    rows={2.5}
+                    rows={2}
                     value={formData.notes}
                     onChange={(e) => setFormData(p => ({ ...p, notes: e.target.value }))}
-                    className="w-full px-4 py-3 bg-[#22252C] border border-white/10 rounded-xl text-xs text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] resize-none transition-all shadow-premium-sm"
+                    className="w-full px-4 py-2.5 bg-[#22252C] border border-white/10 rounded-xl text-xs font-medium text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] resize-none transition-colors"
                     placeholder="Contoh: Sensitif dengan shampoo mint, blow lurus saja..."
                   />
                 </div>
               </div>
 
               {/* Drawer Footer */}
-              <div className="px-8 py-6 border-t border-white/10 bg-[#14161A] flex justify-end gap-3.5">
+              <div className="px-6 py-4 border-t border-white/10 bg-[#181A1F] flex justify-end gap-3">
                 <button 
                   type="button"
                   onClick={() => setIsDrawerOpen(false)}
-                  className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-zinc-300 border border-white/10 hover:bg-[#22252C] transition-colors cursor-pointer"
+                  className="min-h-[44px] px-5 py-2.5 rounded-xl font-semibold text-xs text-zinc-300 border border-white/10 hover:bg-[#22252C] transition-colors cursor-pointer"
                 >
                   Batal
                 </button>
                 <button 
                   type="submit"
                   disabled={conflictDetection.isConflict || (!formData.customerName && !formData.customerId) || !formData.treatmentId || !formData.therapistId}
-                  className={`px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-white transition-all cursor-pointer ${
+                  className={`min-h-[44px] px-5 py-2.5 rounded-xl font-semibold text-xs transition-colors ${
                     conflictDetection.isConflict || (!formData.customerName && !formData.customerId) || !formData.treatmentId || !formData.therapistId
-                      ? 'bg-zinc-200 text-zinc-400 border border-white/10 cursor-not-allowed opacity-50 shadow-none' 
-                      : 'bg-[#D4AF37] hover:bg-[#E5C158] shadow-premium-sm hover:shadow-premium-md'
+                      ? 'bg-[var(--nc-elevated)] text-[var(--nc-text-muted)] border border-[var(--nc-border)] cursor-not-allowed' 
+                      : 'bg-[#D4AF37] text-[#0F1012] hover:bg-[#E5C158] cursor-pointer'
                   }`}
                 >
-                  Simpan Booking
+                  Simpan Jadwal
                 </button>
               </div>
             </form>
@@ -725,7 +715,7 @@ export default function AppointmentsView({
               onClick={() => setSelectedAppIdForAction(null)}
             />
 
-            <div className="relative bg-[#181A1F] text-zinc-100 max-w-sm w-full rounded-2xl p-6 shadow-premium-lg border border-white/10 z-10 text-xs space-y-4">
+            <div className="relative bg-[#181A1F] text-zinc-100 max-w-sm w-full rounded-2xl p-6 shadow-sm border border-white/10 z-10 text-xs space-y-4">
               <div className="flex justify-between items-center border-b border-white/10 pb-3.5">
                 <h3 className="text-sm font-bold text-zinc-100 flex items-center gap-1.5">
                   <Calendar className="w-4 h-4 text-[#D4AF37]" />
@@ -740,28 +730,28 @@ export default function AppointmentsView({
               </div>
 
               <div className="space-y-3.5 pt-1.5">
-                <div className="flex justify-between items-center border-b border-[#FAF3F4]/50 pb-2.5">
-                  <span className="font-bold text-zinc-400 text-[9px] uppercase tracking-wider">Pelanggan</span>
-                  <span className="font-bold text-zinc-100 text-xs">{app.customerName}</span>
+                <div className="flex justify-between items-center border-b border-white/10 pb-2.5">
+                  <span className="font-medium text-zinc-400 text-xs">Pelanggan</span>
+                  <span className="font-semibold text-zinc-100 text-xs">{app.customerName}</span>
                 </div>
-                <div className="flex justify-between items-center border-b border-[#FAF3F4]/50 pb-2.5">
-                  <span className="font-bold text-zinc-400 text-[9px] uppercase tracking-wider">Layanan Barbershop</span>
-                  <span className="font-bold text-zinc-100 text-xs">{app.treatmentName}</span>
+                <div className="flex justify-between items-center border-b border-white/10 pb-2.5">
+                  <span className="font-medium text-zinc-400 text-xs">Layanan Barbershop</span>
+                  <span className="font-semibold text-zinc-100 text-xs">{app.treatmentName}</span>
                 </div>
-                <div className="flex justify-between items-center border-b border-[#FAF3F4]/50 pb-2.5">
-                  <span className="font-bold text-zinc-400 text-[9px] uppercase tracking-wider">Kapster Melayani</span>
-                  <span className="font-bold text-zinc-100 text-xs">{app.therapistName}</span>
+                <div className="flex justify-between items-center border-b border-white/10 pb-2.5">
+                  <span className="font-medium text-zinc-400 text-xs">Kapster Melayani</span>
+                  <span className="font-semibold text-zinc-100 text-xs">{app.therapistName}</span>
                 </div>
-                <div className="flex justify-between items-center border-b border-[#FAF3F4]/50 pb-2.5">
-                  <span className="font-bold text-zinc-400 text-[9px] uppercase tracking-wider">Jam Booking</span>
-                  <span className="font-bold text-zinc-100 text-xs font-mono">{app.timeSlot} - {app.duration}m</span>
+                <div className="flex justify-between items-center border-b border-white/10 pb-2.5">
+                  <span className="font-medium text-zinc-400 text-xs">Jam Jadwal</span>
+                  <span className="font-semibold text-zinc-100 text-xs tabular-nums">{app.timeSlot} · {app.duration} mnt</span>
                 </div>
-                <div className="flex justify-between items-center border-b border-[#FAF3F4]/50 pb-2.5">
-                  <span className="font-bold text-zinc-400 text-[9px] uppercase tracking-wider">Status Sekarang</span>
-                  <span className={`text-[9px] font-bold px-2 py-0.5 rounded-md uppercase border ${
-                    currentStatus === 'Done' ? 'bg-emerald-50 text-[#244A3A] border-[#D2E3DB]' :
-                    currentStatus === 'Cancelled' ? 'bg-rose-50 text-rose-700 border-rose-200' :
-                    currentStatus === 'In Progress' ? 'bg-amber-50 text-amber-800 border-amber-200' :
+                <div className="flex justify-between items-center border-b border-white/10 pb-2.5">
+                  <span className="font-medium text-zinc-400 text-xs">Status Sekarang</span>
+                  <span className={`text-[11px] font-medium px-2 py-0.5 rounded-md border ${
+                    currentStatus === 'Done' ? 'status-success' :
+                    currentStatus === 'Cancelled' ? 'status-error' :
+                    currentStatus === 'In Progress' ? 'status-warning' :
                     'bg-[#22252C] text-[#D4AF37] border-white/10'
                   }`}>
                     {currentStatus}

@@ -58,6 +58,7 @@ html.dark {
   --nc-donut-empty: #2A3431;
   --nc-chart-grid: #2F3A37;
   --nc-chart-label: #A8B2AF;
+  --nc-chart-area-opacity: 0.22;
 
   /* Status tokens — Dark Mode */
   --nc-success-text: #6EE7B7;
@@ -92,6 +93,7 @@ html.light {
   --nc-donut-empty: #E5E1D9;
   --nc-chart-grid: #D8D2C8;
   --nc-chart-label: #525B58;
+  --nc-chart-area-opacity: 0.06;
 
   /* Status tokens — Light Mode */
   --nc-success-text: #047857;
@@ -270,28 +272,25 @@ textarea::placeholder {
 }
 
 .shadow-plum {
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
 .shadow-wellness {
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
 /* =========================================================================
-   BUTTON UTILITIES — Luxury Dark Design System
+   BUTTON UTILITIES — Theme-aware Editorial Design System
    ========================================================================= */
 
 .btn-primary {
-  background-color: #D4AF37;
-  color: #0F1012;
-  font-weight: 700;
-  border-radius: 9999px;
-  padding: 0.625rem 1.5rem;
+  background-color: var(--nc-accent);
+  color: var(--nc-accent-text);
+  font-weight: 600;
+  border-radius: 0.75rem;
+  padding: 0.625rem 1.25rem;
   font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  transition: all 0.2s ease;
-  box-shadow: 0 4px 16px rgba(212, 175, 55, 0.25);
+  transition: background-color 0.15s ease, opacity 0.15s ease;
   cursor: pointer;
   border: none;
   display: inline-flex;
@@ -300,32 +299,27 @@ textarea::placeholder {
 }
 
 .btn-primary:hover {
-  background-color: #E5C158;
-  box-shadow: 0 6px 22px rgba(212, 175, 55, 0.35);
-  transform: translateY(-1px);
+  background-color: var(--nc-accent-hover);
 }
 
 .btn-primary:active {
-  transform: translateY(0);
-  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.2);
+  opacity: 0.92;
 }
 
 .btn-primary:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
 }
 
 .btn-secondary {
-  background-color: #22252C;
-  color: #F4F4F5;
+  background-color: var(--nc-elevated);
+  color: var(--nc-text);
   font-weight: 600;
-  border-radius: 9999px;
-  padding: 0.5rem 1.25rem;
+  border-radius: 0.75rem;
+  padding: 0.5rem 1.125rem;
   font-size: 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.10);
-  transition: all 0.2s ease;
+  border: 1px solid var(--nc-border);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -333,8 +327,7 @@ textarea::placeholder {
 }
 
 .btn-secondary:hover {
-  background-color: #2C303A;
-  border-color: rgba(212, 175, 55, 0.35);
+  border-color: var(--nc-accent-border);
 }
 
 /* =========================================================================
@@ -342,16 +335,11 @@ textarea::placeholder {
    ========================================================================= */
 
 .card-premium {
-  background: #181A1F;
+  background: var(--nc-surface);
   border-radius: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.10);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.40);
-  transition: box-shadow 0.2s ease, transform 0.2s ease;
-}
-
-.card-premium:hover {
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-  transform: translateY(-1px);
+  border: 1px solid var(--nc-border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition: border-color 0.15s ease;
 }
 
 /* Input focus ring */
