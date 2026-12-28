@@ -1,37 +1,40 @@
 # Noir Cut Barbershop (Offline-First POS & Barbershop Management System)
 
-> Catatan progres pengerjaan per tahap dan riwayat commit Git dapat dilihat di [PROGRESS.md](./PROGRESS.md).
+> Catatan progres pengembangan per tahap (metode STAR), bukti screenshot, dan riwayat commit Git dapat dilihat di [PROGRESS.md](./PROGRESS.md) dan folder `docs/evidence/`.
 
 ## Tentang Proyek
 
-Noir Cut Barbershop POS adalah aplikasi kasir (Point of Sale) dan manajemen operasional barbershop berbasis web dan Progressive Web Application (PWA). Aplikasi ini dirancang agar tetap dapat digunakan secara stabil pada tablet Android maupun desktop, termasuk saat koneksi internet sedang tidak stabil (offline-ready).
+Noir Cut Barbershop POS adalah aplikasi kasir (Point of Sale) dan manajemen operasional barbershop berbasis web dan Progressive Web Application (PWA). Aplikasi ini dirancang agar tetap berjalan stabil pada tablet Android maupun desktop, termasuk saat koneksi internet sedang tidak stabil (offline-ready).
 
-Proyek ini merupakan hasil fork dari repositori awal [lan090/system-pos](https://github.com/lan090/system-pos) yang sebelumnya dirancang untuk kebutuhan salon (AuraDesk), lalu disesuaikan dan dikembangkan lebih lanjut untuk kebutuhan operasional Noir Cut Barbershop.
+Proyek ini merupakan hasil fork dari repositori awal [lan090/system-pos](https://github.com/lan090/system-pos) yang sebelumnya dirancang untuk kebutuhan salon (AuraDesk), lalu saya sesuaikan dan kembangkan untuk kebutuhan operasional Noir Cut Barbershop.
 
 ## Fitur Utama
 
 ### 1. Terminal Kasir (Smart POS Terminal)
-- **Manajemen keranjang cepat.** Pemilihan layanan yang responsif dengan perhitungan total harga Rupiah secara otomatis.
-- **Pilihan kapster per layanan.** Kasir dapat menentukan kapster yang mengerjakan setiap item layanan di dalam keranjang.
+- **Manajemen keranjang cepat dan wajib pilih kapster.** Pemilihan layanan responsif dengan perhitungan total harga Rupiah otomatis. Kasir wajib memilih kapster pada tiap item layanan sebelum tombol **Bayar & Cetak Struk** aktif.
 - **Diskon loyalitas pelanggan.** Perhitungan diskon otomatis berdasarkan tier keanggotaan pelanggan (Silver, Gold 5%, dan Platinum 10%).
-- **Pilihan ukuran kertas struk dan nominal cepat.** Mendukung pratinjau cetak struk untuk ukuran kertas thermal `58mm` dan `80mm`, dilengkapi tombol cepat uang tunai (Uang Pas, Rp 50rb, Rp 100rb, dan Rp 200rb).
-- **Kirim struk melalui WhatsApp.** Membuka pesan struk yang sudah terformat secara otomatis lewat tautan `https://wa.me/...`.
-- **Riwayat transaksi hari ini dan Void ber-PIN.** Menampilkan transaksi harian langsung dari Terminal POS, mendukung cetak ulang struk, serta pembatalan transaksi (Void) yang wajib menyertakan alasan dan verifikasi PIN Owner.
+- **Pilihan ukuran kertas struk dan nominal cepat.** Mendukung pratinjau cetak struk ukuran kertas thermal `58mm` dan `80mm`, dilengkapi tombol cepat uang tunai (Uang Pas, Rp 50rb, Rp 100rb, dan Rp 200rb).
+- **Modal struk aman (2 kolom via `createPortal`).** Struk hanya tertutup lewat tombol **X** atau **Tutup** (tidak tertutup saat tidak sengaja mengklik area luar), serta mendukung pengiriman struk otomatis melalui WhatsApp (`https://wa.me/...`).
+- **Dropdown Kelola Shift.** Menyatukan akses **Kas Keluar**, **Riwayat Transaksi**, dan **Tutup Shift** ke dalam satu menu agar katalog layanan lebih lega di tablet.
+- **Riwayat transaksi hari ini dan Void ber-PIN.** Menampilkan transaksi harian langsung dari Terminal POS, mendukung cetak ulang struk, serta pembatalan transaksi (Void) yang wajib menyertakan alasan dan verifikasi PIN Owner (default pengujian `123456`).
 
 ### 2. Arsitektur Offline-First (PWA)
-- **Antrean lokal dan cache.** Transaksi operasional, jadwal, dan perubahan data pelanggan disimpan sementara di IndexedDB saat perangkat sedang offline.
-- **Enkripsi AES-GCM.** Antrean data offline dienkripsi menggunakan AES-GCM untuk menjaga keamanan data saat tersimpan di browser.
+- **Antrean lokal dan cache.** Transaksi operasional, jadwal, dan perubahan data pelanggan disimpan sementara di IndexedDB saat perangkat offline.
+- **Enkripsi AES-GCM.** Antrean data offline dienkripsi menggunakan AES-GCM untuk menjaga keamanan data di browser.
 - **Sinkronisasi otomatis FIFO.** Data yang mengantre akan disinkronkan secara otomatis ke Supabase saat koneksi internet kembali tersedia.
 - **Dapat diinstal (Installable PWA).** Aplikasi bisa dipasang ke layar utama Windows, macOS, Android, maupun iOS melalui menu instalasi khusus di halaman Pengaturan (dilengkapi panduan untuk iOS Safari).
 
 ### 3. Antrean Walk-in dan Matriks Jadwal
-- **Papan antrean walk-in dan status kursi.** Membantu pengelolaan nomor antrean pelanggan datang langsung (`A-01`, `A-02`, dan seterusnya), memantau status Kursi 1 sampai 3 (Kosong atau Terisi), serta menyediakan tombol cepat Lanjut ke POS.
+- **Papan antrean walk-in dan status kursi.** Pengelolaan nomor antrean datang langsung (`A-01`, `A-02`, dan seterusnya), pilihan Pelanggan Terdaftar, serta pemantauan status Kursi 1 sampai 3 (`DEFAULT_CHAIRS = [1, 2, 3]`, Kosong atau Terisi).
+- **Lanjut ke POS terintegrasi.** Tombol **Lanjut ke POS** langsung menyimpan status `Selesai` ke `localStorage` (mengosongkan kursi) serta mengisi nama tamu, layanan, dan kapster secara otomatis ke keranjang POS.
 - **Matriks jadwal harian.** Menampilkan linimasa jadwal aktif dengan alur status (Scheduled, In Progress, Done, dan Cancelled) yang dapat langsung dipindahkan ke keranjang POS.
 
-### 4. Database Pelanggan, Operasional Kasir, dan RBAC
+### 4. Katalog Layanan, CRM, Operasional Kasir, dan RBAC
+- **Katalog layanan dinamis.** Dilengkapi **Search Bar + Filter Popover Kategori** dinamis tanpa scrollbar horizontal, **Load More** (`PAGE_SIZE = 24`), kartu padat tanpa badge warna-warni berlebih, serta seed katalog aman idempoten (`supabase/seed_services_safe.sql`).
 - **Database pelanggan (CRM).** Mencatat jumlah kunjungan, total belanja, dan pembaruan tier pelanggan secara otomatis melalui trigger di Supabase.
-- **Kas Keluar dan Tip Kapster.** Modal 2-tab di Terminal POS untuk mencatat pengeluaran kecil dari laci kasir (Petty Cash) dan uang tip kapster secara terpisah dari omset toko.
-- **Rekap komisi kapster dan ekspor CSV.** Menampilkan estimasi komisi kapster (default 40%) pada Dashboard Owner lengkap dengan fitur Unduh CSV yang ramah Microsoft Excel Indonesia (delimiter `;`, UTF-8 BOM, dan proteksi formula injection).
+- **Kas Keluar (Petty Cash) dan Tip Kapster terintegrasi Supabase.** Tersimpan di tabel `public.petty_cash_entries` dan `public.capster_tips` agar tahan refresh dan sinkron lintas browser. Kas Keluar per `shift_id` terhubung langsung ke perhitungan **Kas yang Diharapkan (`expected_cash`)** saat Tutup Shift di Terminal POS dan Dashboard.
+- **Transparansi pencatat dan hak akses.** Menampilkan nama pencatat (`Oleh: ...`) pada setiap baris Kas Keluar, membatasi aksi hapus Kas Keluar dan Tip Kapster khusus `Owner/Manager`, serta menyediakan tombol **Unduh CSV** Kas Keluar dan Tip di Dashboard.
+- **Rekap komisi kapster dan ekspor CSV.** Menampilkan estimasi komisi kapster (default 40% dari `DEFAULT_CAPSTER_COMMISSION_RATE = 0.4`) di Dashboard Owner lengkap dengan Unduh CSV ramah Excel Indonesia (delimiter `;`, UTF-8 BOM, dan proteksi formula injection).
 - **Role-Based Access Control (RBAC).** Pembagian akses dasar untuk Owner/Manager, Kasir/Front Desk, dan Kapster.
 
 ## Arsitektur Sistem
@@ -42,13 +45,13 @@ flowchart TD
 
     UI --> IDB["IndexedDB Local Queue<br/>(AES-GCM Encrypted)"]
     UI --> RQ["React Query Cache<br/>(Offline-First Store)"]
-    UI --> LS["localStorage<br/>(Walk-in, Petty Cash, Tip)"]
+    UI --> LS["localStorage<br/>(Papan Antrean Walk-in)"]
 
     IDB -->|"FIFO Sync saat Online"| SB["Supabase Cloud Backend<br/>(PostgreSQL, RLS, Auth)"]
     RQ -.->|"Sinkronisasi / Baca Data"| SB
 ```
 
-Catatan penyimpanan sementara: data papan antrean walk-in, Kas Keluar (Petty Cash), dan Tip Kapster harian saat ini masih disimpan secara lokal pada `localStorage` (`src/utils/barbershopOps.ts`).
+Catatan penyimpanan: data **Kas Keluar**, **Tip Kapster**, dan **Shift Kasir Aktif** sudah tersimpan dan tersinkronisasi melalui Supabase. Papan antrean walk-in saat ini masih disimpan secara lokal pada `localStorage` (`src/utils/barbershopOps.ts`).
 
 ## Teknologi yang Digunakan
 
@@ -67,15 +70,15 @@ Catatan penyimpanan sementara: data papan antrean walk-in, Kas Keluar (Petty Cas
 
 ### Langkah Instalasi
 
-1. **Fork repositori awal ke akun GitHub Anda** (jika belum dilakukan), lalu clone repositori hasil fork tersebut ke komputer lokal. Pada proyek ini, URL hasil fork yang digunakan adalah:
+1. **Fork repositori awal ke akun GitHub Anda** (jika belum dilakukan), lalu clone repositori hasil fork tersebut:
 ```bash
-git clone https://github.com/amandalpn/system-pos.git
+git clone [https://github.com/amandalpn/system-pos.git](https://github.com/amandalpn/system-pos.git)
 cd system-pos
 ```
 
-2. **(Opsional) Tambahkan remote `upstream`** agar mudah melihat perubahan dari repositori asli jika diperlukan:
+2. **(Opsional) Tambahkan remote `upstream`** agar mudah melihat perubahan dari repositori asli:
 ```bash
-git remote add upstream https://github.com/lan090/system-pos.git
+git remote add upstream [https://github.com/lan090/system-pos.git](https://github.com/lan090/system-pos.git)
 git remote -v
 ```
 
@@ -84,26 +87,30 @@ git remote -v
 npm install
 ```
 
-4. **Buat file environment lokal `.env.local`** di root direktori proyek, lalu isi dengan kredensial dari project Supabase milik Anda (Settings > API). Pastikan file `.env.local` tidak pernah ikut di-commit atau dibagikan ke GitHub:
+4. **Buat file environment lokal `.env.local`** di root direktori proyek dengan kredensial dari project Supabase milik Anda (**Settings > API**). Pastikan file `.env.local` tidak pernah ikut di-commit ke GitHub:
 ```env
-VITE_SUPABASE_URL=https://your-project-id.supabase.co
+VITE_SUPABASE_URL=[https://your-project-id.supabase.co](https://your-project-id.supabase.co)
 VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
 VITE_AUTH_SESSION_SECRET=your-random-secret-key
 ```
 
 5. **Setup database di Supabase:**
-Buka menu **SQL Editor** pada dashboard Supabase Anda, lalu salin dan jalankan isi file `supabase/schema.sql`.
+Buka menu **SQL Editor** pada dashboard Supabase Anda, lalu jalankan skrip berikut secara berurutan:
+- `supabase/schema.sql` (skema tabel, trigger, dan RLS dasar)
+- `supabase/migrations/20261228_create_petty_cash_entries.sql` (tabel Kas Keluar + RLS)
+- `supabase/migrations/20261228_create_capster_tips.sql` (tabel Tip Kapster + RLS)
+- `supabase/seed_services_safe.sql` (opsional, untuk mengisi 161 baris katalog layanan tambahan + data fallback secara aman tanpa `TRUNCATE` atau `DELETE`)
 
-Catatan penting mengenai `supabase/seed_services.sql`: file ini berisi perintah `TRUNCATE TABLE public.services CASCADE;` dan masih memuat katalog layanan salon lama. Sebaiknya jangan jalankan file ini pada database yang sudah memiliki data transaksi atau jadwal aktif, karena `CASCADE` akan ikut menghapus baris di tabel `transaction_items` dan `appointments` yang saling terhubung. Gunakan hanya pada database baru atau keperluan testing awal.
+> Catatan: Hindari menjalankan `supabase/seed_services.sql` pada database yang sudah berisi transaksi atau jadwal aktif karena mengandung `TRUNCATE TABLE public.services CASCADE;`. Gunakan `supabase/seed_services_safe.sql` sebagai gantinya.
 
 6. **Jalankan server pengembangan lokal:**
 ```bash
 npm run dev
 ```
 
-Setelah berjalan, aplikasi dapat dibuka melalui browser pada alamat `http://localhost:3000`.
+Setelah berjalan, aplikasi dapat dibuka di `http://localhost:3000`.
 
-7. **Periksa tipe TypeScript sebelum commit atau build (opsional):**
+7. **Periksa tipe TypeScript sebelum commit atau build:**
 ```bash
 npx tsc --noEmit
 ```
@@ -119,24 +126,19 @@ npx tsc --noEmit
 | `npx vitest run` | Menjalankan unit test menggunakan Vitest |
 | `npm run test:e2e` | Menjalankan end-to-end test menggunakan Playwright |
 
-## Yang Diperbaiki
+## Ringkasan Perubahan Utama
 
-Beberapa kendala dan perbaikan yang sudah diselesaikan selama penyesuaian ke Noir Cut Barbershop meliputi:
+### Perbaikan Teknis dan Finansial
+- **Subtotal dan filter `shift_id`.** Memperbaiki fungsi `fn_recalculate_and_validate_transaction_total()` di `supabase/schema.sql` agar mengalikan `harga_jual` dengan `quantity`, menghapus pemanggilan tabel `discounts` yang sudah dihapus, serta memfilter transaksi tunai berdasarkan `shift_id` aktif saat Tutup Shift.
+- **Integrasi Kas Keluar ke Tutup Shift (`expected_cash`).** Menyambungkan pengurangan Kas Keluar per `shift_id` ke `handleCloseShift` (`POSTerminalView.tsx`) dan `selectShiftSummary` (`dashboardSelectors.ts`, `App.tsx`, `DashboardView.tsx`). Rumus terverifikasi dengan skenario `Modal Awal Rp 200.000 + Penjualan Tunai Rp 100.000 - Kas Keluar Rp 30.000 = Rp 270.000` di Terminal POS maupun Dashboard.
+- **Sinkronisasi lintas browser.** Menyinkronkan shift `Open` hari ini lintas browser (`start_time >= startOfTodayJakarta`), membatasi `hasPendingClose` pada `shift_id` aktif, serta memperbaiki tombol **Sinkronkan Antrean** di Dashboard agar langsung menjalankan `flushMutationQueue()`.
+- **Error console dan keamanan UI.** Menghilangkan error `401` clock drift, menonaktifkan 3 RPC yang tidak ada di skema, mewajibkan pilih kapster sebelum checkout, serta mengamankan `ReceiptModal` agar tidak tertutup saat klik area luar.
 
-- **Logika subtotal dan shift kasir.** Memperbaiki fungsi `fn_recalculate_and_validate_transaction_total()` pada `supabase/schema.sql` agar mengalikan `harga_jual` dengan `quantity`, menghentikan pemanggilan ke tabel `discounts` yang sudah dihapus, mengirim `shift_id` pada setiap checkout, serta memfilter transaksi per `shift_id` aktif (termasuk antrean offline) ketika Tutup Shift.
-- **Error pada console browser.** Memperbaiki error `401 Unauthorized` pada pengecekan clock drift (`detectClockDrift` di `storageEngine.js`) dan menonaktifkan pemanggilan 3 RPC yang tidak ada di skema (`check_zero_amount_transactions`, `check_orphan_transaction_items`, dan `check_stale_drafts`) agar tidak memunculkan error `404` saat refresh.
-- **Rebranding istilah antarmuka.** Mengubah teks tampilan dari salon dan terapis menjadi Noir Cut Barbershop (Pelanggan, Kapster, Layanan) tanpa mengubah nama tabel (`therapists`) maupun enum database agar logika lama tetap berjalan aman.
-- **Kontras Dark/Light Mode dan responsivitas tablet.** Merapikan palet Charcoal Pine dan Warm Sand, badge status (`.status-success`, `.status-warning`, `.status-error`, `.status-info`), hover baris tabel (`nc-row-hover`), badge Silver Member, tampilan `QueueInspector`, lebar halaman Pengaturan, sidebar drawer pada layar `<= 1024px`, serta tinggi keranjang POS agar tombol bayar tidak terpotong di tablet portrait.
-- **Halaman login dan penyeragaman logo.** Memperbaiki background Light Mode halaman login yang sebelumnya hardcoded gelap, mengganti ilustrasi salon lama dengan panel editorial minimalis bermonogram N, dan menyeragamkan logo melalui komponen `NoirCutLogo`.
-
-## Yang Ditambahkan
-
-- **Pilihan kapster per layanan dan rekap komisi dasar.** Kasir dapat memilih kapster pada tiap layanan di keranjang POS, dan owner dapat memantau jumlah layanan serta estimasi komisi (default 40%) di Dashboard.
-- **Ekspor CSV rekap komisi kapster.** Tombol Unduh CSV menggunakan pemisah titik koma (`;`) dan UTF-8 BOM (`\uFEFF`) agar langsung rapi per kolom di Microsoft Excel (locale Indonesia), lengkap dengan proteksi formula injection.
-- **Papan antrean walk-in dan status kursi.** Pengelolaan nomor antrean datang langsung, status Kursi 1 sampai 3 (Kosong atau Terisi), dan tombol cepat Lanjut ke POS (`localStorage`).
-- **Riwayat transaksi hari ini dan Void wajib PIN Owner.** Cek transaksi harian langsung dari Terminal POS, cetak ulang struk, serta pembatalan transaksi (Void) dengan alasan wajib dan PIN Owner (`localStorage`, default `123456`).
-- **Kirim struk via WhatsApp, kertas 58mm/80mm, dan nominal cepat.** Integrasi pesan struk terformat ke `https://wa.me/...`, pilihan ukuran kertas thermal, serta tombol cepat uang tunai (Uang Pas, Rp 50rb, Rp 100rb, dan Rp 200rb).
-- **Kas Keluar (Petty Cash) dan Tip Kapster.** Modal 2-tab di Terminal POS untuk mencatat pengeluaran kecil laci kasir dan uang tip kapster secara terpisah dari omset toko (`localStorage`), lengkap dengan ringkasannya di Dashboard Owner.
+### Peningkatan UI/UX Tablet dan Katalog
+- **Rebranding Noir Cut Barbershop.** Palet Charcoal Pine dan Warm Sand untuk Light Mode dan Dark Mode, penyeragaman `NoirCutLogo`, perbaikan halaman login, dan pembersihan sisa istilah salon/AuraDesk.
+- **Sidebar collapsible icon rail (`76px`).** Otomatis menyusut pada layar tablet `768px` sampai `1024px` untuk menghemat `184px` ruang kerja (`260px - 76px`), lengkap dengan floating rounded topbar, sliding pill indicator, dan menu **Riwayat Transaksi** di Sidebar.
+- **Skeleton loader dan drawer rapi.** Mengganti spinner halaman penuh dengan skeleton loader dan merapikan drawer di Pelanggan, Layanan, Jadwal, dan Pengguna serta validasi `.status-error` di Light Mode.
+- **Katalog Layanan modern.** Mengganti bar tab horizontal scroll menjadi **Search Bar + Filter Popover Kategori** dinamis, kartu layanan lebih padat tanpa kotak harga/badge hijau berlebih, serta tombol **Load More** (`PAGE_SIZE = 24`).
 
 ## Yang Belum Selesai dan Rencana Lanjutan
 
@@ -145,7 +147,16 @@ Beberapa kendala dan perbaikan yang sudah diselesaikan selama penyesuaian ke Noi
 - Tombol edit layanan langsung di halaman Katalog Layanan.
 - Manajemen produk ritel (pomade, sampo, dan lainnya) beserta stok barang.
 - Dukungan split payment (kombinasi dua metode pembayaran dalam satu transaksi).
-- Sinkronisasi data Kas Keluar (Petty Cash), Tip Kapster, dan Antrean Walk-in ke tabel khusus di Supabase.
+- Migrasi papan Antrean Walk-in dari `localStorage` ke tabel khusus di Supabase.
+
+## Dokumentasi Progres (STAR)
+
+Ringkasan seluruh tahap pengembangan dapat dilihat di [PROGRESS.md](./PROGRESS.md), dengan folder detail dan bukti screenshot di:
+- [01-setup-supabase-dan-perbaikan-shift](./docs/evidence/01-setup-supabase-dan-perbaikan-shift/README.md)
+- [02-rebranding-dan-komisi-kapster](./docs/evidence/02-rebranding-dan-komisi-kapster/README.md)
+- [03-fitur-operasional-kasir-awal](./docs/evidence/03-fitur-operasional-kasir-awal/README.md)
+- [04-ui-tablet-dan-katalog](./docs/evidence/04-ui-tablet-dan-katalog/README.md)
+- [05-kas-keluar-uang-laci](./docs/evidence/05-kas-keluar-uang-laci/README.md)
 
 ## Catatan Penggunaan AI
 

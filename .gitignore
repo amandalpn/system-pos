@@ -25,4 +25,4 @@ reset_database.sql
 sync-db.cjs
 New folder/
 
-docs/analysis/
+.obsidian/
