@@ -28,13 +28,15 @@ import {
   Sun,
   Moon,
   ListOrdered,
-  X
+  X,
+  UserCheck
 } from 'lucide-react';
 
 import Sidebar from './components/Sidebar';
 import POSTerminalView from './components/POSTerminalView';
 import LoginView from './components/LoginView';
 import UpdateNotificationBanner from './components/UpdateNotificationBanner';
+import OperatorLockModal, { ActiveOperator } from './components/OperatorLockModal';
 
 import { lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -133,6 +135,8 @@ export default function App() {
   const checkActualConnectivity = (): boolean => navigator.onLine;
 
   const { isLoggedIn, isCheckingAuth, currentUser: authUser, handleLogin, handleLogout: authLogout } = useAuth(checkActualConnectivity);
+  const [activeOperator, setActiveOperator] = useState<ActiveOperator | null>(null);
+  const [operatorModalMode, setOperatorModalMode] = useState<'lock' | 'switch' | null>(null);
   const { isInstallable, installed, showIOSPrompt, installApp } = usePWAInstall();
   const queryClient = useQueryClient();
   const [currentTab, setCurrentTab] = useState('pos');
@@ -184,19 +188,39 @@ export default function App() {
   // Derived quarantinedCount from useDashboardData hook
 
   // =========================================================================
-  // currentUser: derivasi dinamis dari Supabase Auth session (authUser)
-  // Nama kasir pada struk thermal, header, dan sidebar kini ditarik otomatis
-  // dari user_metadata yang terdaftar di Supabase Dashboard.
+  // currentUser: derivasi dinamis dari operator PIN aktif atau Supabase Auth session
   // =========================================================================
+  useEffect(() => {
+    if (!authUser?.id) {
+      setActiveOperator(null);
+      return;
+    }
+    try {
+      const saved = sessionStorage.getItem(`noircut_active_operator_${authUser.id}`);
+      if (saved) {
+        const parsed = JSON.parse(saved) as ActiveOperator;
+        if (parsed?.id && parsed?.nama_lengkap) {
+          setActiveOperator(parsed);
+        }
+      }
+      if (sessionStorage.getItem(`noircut_screen_locked_${authUser.id}`) === '1') {
+        setOperatorModalMode('lock');
+      }
+    } catch {
+      // Ignore malformed sessionStorage
+    }
+  }, [authUser?.id]);
+
   const currentUser: SystemUser = authUser ? {
-    id: authUser.id,
+    id: activeOperator?.id || authUser.id,
     email: authUser.email || '',
-    username: authUser.username || authUser.user_metadata?.username || '',
-    nama_lengkap: authUser.user_metadata?.nama_lengkap
+    username: activeOperator?.username || authUser.username || authUser.user_metadata?.username || '',
+    nama_lengkap: activeOperator?.nama_lengkap
+      || authUser.user_metadata?.nama_lengkap
       || authUser.user_metadata?.full_name
       || authUser.email
       || 'Kasir',
-    role: (authUser.user_metadata?.role as SystemUser['role']) || 'Kasir/Front Desk',
+    role: (activeOperator?.role || authUser.user_metadata?.role || 'Kasir/Front Desk') as SystemUser['role'],
     is_active: true,
     created_at: authUser.created_at
   } : {
@@ -210,6 +234,13 @@ export default function App() {
 
   // userRole derivasi dari currentUser.role — tidak lagi hardcoded / dropdown manual
   const userRole = currentUser.role as 'Owner/Manager' | 'Kasir/Front Desk' | 'Terapis';
+
+  // Pastikan operator non-Owner tidak tertinggal di tab khusus Owner setelah ganti kasir
+  useEffect(() => {
+    if (userRole !== 'Owner/Manager' && (currentTab === 'dashboard' || currentTab === 'users')) {
+      setCurrentTab('pos');
+    }
+  }, [userRole, currentTab]);
   const [activeReceiptUrl, setActiveReceiptUrl] = useState<string | null>(null);
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [isAuthReady, setIsAuthReady] = useState(false);
@@ -1382,7 +1413,49 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    if (authUser?.id) {
+      sessionStorage.removeItem(`noircut_active_operator_${authUser.id}`);
+      sessionStorage.removeItem(`noircut_screen_locked_${authUser.id}`);
+    }
+    setActiveOperator(null);
+    setOperatorModalMode(null);
     authLogout();
+  };
+
+  const handleLockScreen = () => {
+    if (authUser?.id) {
+      try {
+        sessionStorage.setItem(`noircut_screen_locked_${authUser.id}`, '1');
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+    setOperatorModalMode('lock');
+  };
+
+  const handleOperatorUnlockSuccess = async (operator: ActiveOperator) => {
+    const wasLocked = operatorModalMode === 'lock';
+    setActiveOperator(operator);
+    setOperatorModalMode(null);
+    if (authUser?.id) {
+      try {
+        sessionStorage.removeItem(`noircut_screen_locked_${authUser.id}`);
+        sessionStorage.setItem(`noircut_active_operator_${authUser.id}`, JSON.stringify(operator));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+    try {
+      const { supabase } = await import('./lib/supabaseClient');
+      await supabase.rpc('set_current_operator', { p_operator_id: operator.id });
+    } catch {
+      // Non-blocking audit context update
+    }
+    pushNotification(
+      wasLocked
+        ? `Layar dibuka kembali oleh ${operator.nama_lengkap}.`
+        : `Operator aktif diganti ke ${operator.nama_lengkap}.`
+    );
   };
 
   const handleTabChange = (tab: string) => {
@@ -1440,6 +1513,8 @@ export default function App() {
         onCloseDrawer={() => setIsSidebarDrawerOpen(false)}
         isCollapsed={isSidebarCollapsed}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+        onLockScreen={handleLockScreen}
+        onSwitchOperator={() => setOperatorModalMode('switch')}
       />
 
       {/* Main Content Workspace viewport */}
@@ -1572,6 +1647,25 @@ export default function App() {
               )}
 
               <div className="flex items-center gap-1 border-l border-white/10 pl-2.5 sm:pl-3">
+                <button
+                  type="button"
+                  onClick={() => setOperatorModalMode('switch')}
+                  className="min-w-[38px] min-h-[38px] px-2.5 flex md:hidden items-center justify-center gap-1.5 text-zinc-200 hover:text-[#D4AF37] transition-colors hover:bg-white/5 rounded-xl border border-white/10 cursor-pointer text-xs font-medium"
+                  title="Ganti Kasir Cepat (PIN)"
+                  aria-label="Ganti Kasir Cepat"
+                >
+                  <UserCheck className="w-4 h-4 text-[#D4AF37]" />
+                  <span className="hidden sm:inline max-w-[110px] truncate">{currentUser.nama_lengkap}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLockScreen}
+                  className="min-w-[38px] min-h-[38px] flex md:hidden items-center justify-center text-zinc-200 hover:text-[#D4AF37] transition-colors hover:bg-white/5 rounded-xl border border-white/10 cursor-pointer"
+                  title="Kunci Layar Kasir"
+                  aria-label="Kunci Layar Kasir"
+                >
+                  <Lock className="w-4 h-4 text-zinc-300" />
+                </button>
                 <button
                   onClick={toggleTheme}
                   className="min-w-[38px] min-h-[38px] flex items-center justify-center text-zinc-200 hover:text-[#D4AF37] transition-colors hover:bg-white/5 rounded-xl border border-white/10 cursor-pointer"
@@ -1907,6 +2001,7 @@ export default function App() {
                   onAddTherapist={handleAddTherapist}
                   onUpdateTherapist={handleUpdateTherapist}
                   isOnline={isOnline}
+                  currentUserId={currentUser.id}
                 />
               </Suspense>
             ) : (
@@ -2210,6 +2305,18 @@ export default function App() {
         </div>
       )}
       <UpdateNotificationBanner />
+      <OperatorLockModal
+        isOpen={operatorModalMode !== null}
+        mode={operatorModalMode || 'lock'}
+        currentOperatorId={currentUser.id}
+        currentOperatorName={currentUser.nama_lengkap}
+        currentOperatorRole={currentUser.role}
+        currentOperatorUsername={currentUser.username}
+        isOnline={isOnline}
+        onUnlockSuccess={handleOperatorUnlockSuccess}
+        onClose={() => setOperatorModalMode(null)}
+        onFullLogout={handleLogout}
+      />
     </div>
   );
 }

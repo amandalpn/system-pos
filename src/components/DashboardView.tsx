@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
+import { formatRibuanInput, parseRibuanInput } from '../utils/formatCurrencyInput';
 import { 
   TrendingUp, 
   TrendingDown,
@@ -1628,10 +1629,11 @@ export default function DashboardView({
                     <span className="text-zinc-400 text-sm font-bold">Rp</span>
                   </div>
                   <input
-                    type="number"
-                    value={actualCashInput}
-                    onChange={(e) => setActualCashInput(e.target.value)}
-                    className="w-full bg-[#14161A] border border-white/10 rounded-xl pl-9 pr-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-[#D4AF37] font-mono text-zinc-100"
+                    type="text"
+                    inputMode="numeric"
+                    value={formatRibuanInput(actualCashInput)}
+                    onChange={(e) => setActualCashInput(parseRibuanInput(e.target.value))}
+                    className="w-full bg-[#22252C] border border-white/10 rounded-xl pl-10 pr-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-[#D4AF37] font-mono text-zinc-100 tabular-nums"
                     placeholder="Masukkan jumlah fisik kas laci..."
                   />
                 </div>

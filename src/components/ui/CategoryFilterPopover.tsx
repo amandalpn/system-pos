@@ -6,6 +6,7 @@ interface CategoryFilterPopoverProps {
   treatments: Treatment[];
   activeCategory: string;
   onChange: (category: string) => void;
+  align?: 'left' | 'right';
 }
 
 /**
@@ -15,6 +16,7 @@ export function CategoryFilterPopover({
   treatments,
   activeCategory,
   onChange,
+  align = 'left',
 }: CategoryFilterPopoverProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [categorySearch, setCategorySearch] = useState('');
@@ -121,7 +123,7 @@ export function CategoryFilterPopover({
         <div
           role="listbox"
           aria-label="Daftar kategori layanan"
-          className="absolute right-0 top-full mt-2 w-[300px] sm:w-[440px] max-w-[calc(100vw-2rem)] bg-[#181A1F] border border-white/10 rounded-2xl shadow-sm p-3 z-30 space-y-2.5"
+          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} top-full mt-2 w-[300px] sm:w-[440px] max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-7rem)] bg-[#181A1F] border border-white/10 rounded-2xl shadow-xl p-3 z-40 space-y-2.5`}
         >
           {/* Search inside popover */}
           <div className="relative">

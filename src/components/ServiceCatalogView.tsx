@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { Treatment } from '../types';
 import { CategoryFilterPopover } from './ui/CategoryFilterPopover';
+import { formatRibuanInput, parseRibuanInput } from '../utils/formatCurrencyInput';
 
 interface ServiceCatalogViewProps {
   treatments: Treatment[];
@@ -199,6 +200,7 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onUpdat
             treatments={treatments}
             activeCategory={activeCategory}
             onChange={setActiveCategory}
+            align="right"
           />
           <div className="flex items-center gap-2.5 text-xs whitespace-nowrap">
             <span className="font-medium text-zinc-400 tabular-nums">
@@ -378,12 +380,16 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onUpdat
                   <div className="relative">
                     <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D4AF37] font-bold text-xs">Rp</span>
                     <input 
-                      type="number"
+                      type="text"
+                      inputMode="numeric"
                       name="harga_jual"
                       required
                       placeholder="0"
-                      value={formData.harga_jual}
-                      onChange={handleInputChange}
+                      value={formatRibuanInput(formData.harga_jual)}
+                      onChange={(e) => {
+                        const clean = parseRibuanInput(e.target.value);
+                        setFormData(prev => ({ ...prev, harga_jual: clean === '' ? '' : Number(clean) }));
+                      }}
                       className={`w-full min-h-[44px] rounded-xl pl-10 pr-10 py-2.5 text-xs font-semibold tabular-nums focus:outline-none transition-all ${
                         showPriceError 
                           ? 'bg-red-500/10 border border-red-500/60 text-red-400 focus:ring-2 focus:ring-red-500/20' 

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { CheckCircle, FileText, Phone, Instagram, MapPin, MessageCircle, AlertCircle, Receipt, X } from 'lucide-react';
 import { CartItem, Customer, Discount, CashShift } from '../../types';
 import { verifyOwnerVoidPin } from '../../utils/voidPin';
+import { formatRibuanInput, parseRibuanInput } from '../../utils/formatCurrencyInput';
 
 function normalizeWhatsAppNumber(raw: string): string {
   const digits = raw.replace(/\D/g, '');
@@ -455,10 +456,11 @@ export default function ReceiptModal({
                 <div className="relative">
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#D4AF37]">Rp</span>
                   <input
-                    type="number"
-                    value={customCashPaid}
-                    onChange={(e) => setCustomCashPaid(e.target.value)}
-                    placeholder={grandTotal.toString()}
+                    type="text"
+                    inputMode="numeric"
+                    value={formatRibuanInput(customCashPaid)}
+                    onChange={(e) => setCustomCashPaid(parseRibuanInput(e.target.value))}
+                    placeholder={formatRibuanInput(grandTotal)}
                     className="w-full min-h-[44px] text-xs py-2.5 pl-8 pr-3 rounded-xl border border-white/10 bg-[#181A1F] focus:outline-none focus:border-[#D4AF37] text-zinc-100 font-semibold tabular-nums"
                   />
                 </div>

@@ -5,6 +5,7 @@ import { safeAddToQueue, saveActiveShift, loadActiveShift, clearActiveShift, ope
 import { compressImage } from '../lib/imageCompressor';
 import { getFlag } from '../utils/featureFlags';
 import { verifyOwnerVoidPin } from '../utils/voidPin';
+import { formatRibuanInput, parseRibuanInput } from '../utils/formatCurrencyInput';
 import {
   PettyCashCategory,
   PettyCashEntry,
@@ -308,13 +309,13 @@ export default function POSTerminalView({
     restoreShiftFromIDB();
   }, []);
 
-  // Auto-fill operator name
+  // Auto-fill operator name strictly from active user / PIN operator
   useEffect(() => {
     const name = currentUser?.nama_lengkap;
     if (name) {
-      setOperatorNameInput((prev) => prev === '' ? name : prev);
+      setOperatorNameInput(name);
     }
-  }, [currentUser]);
+  }, [currentUser?.id, currentUser?.nama_lengkap]);
 
   // Sync Shift state (verify local shift OR restore active Open shift from Supabase for cross-browser consistency)
   const fetchCashShifts = async () => {
@@ -1292,40 +1293,36 @@ export default function POSTerminalView({
             </p>
           </div>
 
-          {/* Cashier Name Input */}
+          {/* Cashier Name (Read-only from active account / PIN operator) */}
           <div className="space-y-1.5 text-left">
             <label htmlFor="operator-name-input" className="text-xs font-medium text-zinc-300 block">
-              Nama Lengkap Kasir/Operator <span className="text-red-400">*</span>
+              Nama Lengkap Kasir/Operator
             </label>
             <input
               type="text"
               id="operator-name-input"
               value={operatorNameInput}
-              onChange={(e) => setOperatorNameInput(e.target.value)}
-              placeholder="Masukkan nama operator..."
-              className={`w-full bg-[#22252C] border rounded-xl py-3 px-4 text-xs font-medium text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#D4AF37] focus:ring-2 focus:ring-[rgba(212,175,55,0.18)] transition-colors ${
-                operatorNameInput.length > 0 && !isOperatorNameValid
-                  ? 'border-red-400'
-                  : 'border-white/10'
-              }`}
+              readOnly
+              className="w-full bg-[#0F1012] border border-white/10 rounded-xl py-3 px-4 text-xs font-semibold text-zinc-100 cursor-not-allowed opacity-85 focus:outline-none"
             />
-            {operatorNameInput.length > 0 && !isOperatorNameValid && (
-              <p className="text-[11px] text-red-400 font-medium flex items-center gap-1">
-                <AlertCircle className="w-3.5 h-3.5" /> Nama minimal 3 karakter.
-              </p>
-            )}
+            <p className="text-[11px] text-zinc-400">
+              Otomatis sesuai akun atau operator PIN yang sedang aktif.
+            </p>
           </div>
 
           {/* Saldo Awal Kas Input */}
           <div className="space-y-1.5 text-left">
-            <label htmlFor="starting-cash-input" className="text-xs font-medium text-zinc-300 block">Saldo Awal Kas Laci</label>
+            <label htmlFor="starting-cash-input" className="text-xs font-medium text-zinc-300 block">
+              Saldo Awal Kas Laci <span className="text-rose-500">*</span>
+            </label>
             <div className="relative">
               <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#D4AF37]">Rp</span>
               <input
-                type="number"
+                type="text"
+                inputMode="numeric"
                 id="starting-cash-input"
-                value={startingCashInput}
-                onChange={(e) => setStartingCashInput(e.target.value)}
+                value={formatRibuanInput(startingCashInput)}
+                onChange={(e) => setStartingCashInput(parseRibuanInput(e.target.value))}
                 placeholder="0"
                 className="w-full bg-[#22252C] border border-white/10 rounded-xl py-3 pl-10 pr-4 text-xs font-semibold tabular-nums text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#D4AF37] focus:ring-2 focus:ring-[rgba(212,175,55,0.18)] transition-colors"
               />
@@ -1342,9 +1339,14 @@ export default function POSTerminalView({
           </button>
 
           {!isOpenShiftReady && (
-            <p className="text-[11px] text-red-400 font-medium -mt-2">
-              {!isOperatorNameValid ? 'Lengkapi nama operator kasir.' : 'Saldo laci wajib dideklarasikan.'}
-            </p>
+            <div className="p-2.5 rounded-xl border status-warning text-xs font-medium flex items-center justify-center gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <span>
+                {!isOperatorNameValid
+                  ? 'Lengkapi nama operator kasir terlebih dahulu.'
+                  : 'Isi modal awal laci terlebih dahulu (contoh: 0 atau 200000).'}
+              </span>
+            </div>
           )}
         </div>
       </div>
@@ -1814,9 +1816,10 @@ export default function POSTerminalView({
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#D4AF37]">Rp</span>
                 <input
-                  type="number"
-                  value={actualCashInput}
-                  onChange={(e) => setActualCashInput(e.target.value)}
+                  type="text"
+                  inputMode="numeric"
+                  value={formatRibuanInput(actualCashInput)}
+                  onChange={(e) => setActualCashInput(parseRibuanInput(e.target.value))}
                   placeholder="0"
                   className="w-full bg-[#22252C] border border-white/10 rounded-xl py-3 pl-10 pr-4 text-xs tabular-nums font-semibold text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#D4AF37] transition-colors"
                 />
@@ -1949,12 +1952,12 @@ export default function POSTerminalView({
                         Nominal (Rp) *
                       </label>
                       <input
-                        type="number"
+                        type="text"
+                        inputMode="numeric"
                         required
-                        min="1"
-                        value={pettyAmount}
-                        onChange={(e) => setPettyAmount(e.target.value)}
-                        placeholder="Contoh: 25000"
+                        value={formatRibuanInput(pettyAmount)}
+                        onChange={(e) => setPettyAmount(parseRibuanInput(e.target.value))}
+                        placeholder="Contoh: 25.000"
                         className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs tabular-nums font-semibold text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
                       />
                     </div>
@@ -2067,12 +2070,12 @@ export default function POSTerminalView({
                         Nominal Tip (Rp) *
                       </label>
                       <input
-                        type="number"
+                        type="text"
+                        inputMode="numeric"
                         required
-                        min="1"
-                        value={tipAmountInput}
-                        onChange={(e) => setTipAmountInput(e.target.value)}
-                        placeholder="Contoh: 20000"
+                        value={formatRibuanInput(tipAmountInput)}
+                        onChange={(e) => setTipAmountInput(parseRibuanInput(e.target.value))}
+                        placeholder="Contoh: 20.000"
                         className="w-full min-h-[44px] bg-[#22252C] border border-white/10 rounded-xl px-3 py-2 text-xs tabular-nums font-semibold text-zinc-100 focus:outline-none focus:border-[#D4AF37]"
                       />
                     </div>

@@ -14,7 +14,9 @@ import {
   PanelLeftOpen,
   X,
   ListOrdered,
-  History
+  History,
+  Lock,
+  UserCheck
 } from 'lucide-react';
 import NoirCutLogo from './NoirCutLogo';
 
@@ -31,6 +33,8 @@ interface SidebarProps {
   onCloseDrawer?: () => void;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
+  onLockScreen?: () => void;
+  onSwitchOperator?: () => void;
 }
 
 export default function Sidebar({ 
@@ -42,7 +46,9 @@ export default function Sidebar({
   isDrawerOpen = false,
   onCloseDrawer,
   isCollapsed = false,
-  onToggleCollapse
+  onToggleCollapse,
+  onLockScreen,
+  onSwitchOperator
 }: SidebarProps) {
   // Navigation tabs - filtered based on RBAC rules!
   const navItems = [
@@ -67,7 +73,7 @@ export default function Sidebar({
   const roleColor = userRole === 'Owner/Manager'
     ? 'bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/30'
     : userRole === 'Kasir/Front Desk'
-    ? 'bg-amber-400/15 text-amber-300 border border-amber-400/30'
+    ? 'status-warning border'
     : 'bg-zinc-800 text-zinc-300 border border-white/10';
 
   const displayName = currentUser?.nama_lengkap || currentUser?.email || 'Pengguna';
@@ -232,6 +238,30 @@ export default function Sidebar({
                 {userInitials}
               </div>
             </div>
+            {onSwitchOperator && (
+              <button
+                type="button"
+                onClick={onSwitchOperator}
+                title="Ganti Kasir Cepat (PIN)"
+                aria-label="Ganti Kasir Cepat"
+                className="w-[60px] min-h-[40px] flex flex-col items-center justify-center gap-1 rounded-xl text-zinc-300 hover:text-[#D4AF37] hover:bg-white/5 cursor-pointer transition-colors group"
+              >
+                <UserCheck className="w-4 h-4 text-zinc-400 group-hover:text-[#D4AF37] transition-colors" />
+                <span className="text-[10px] leading-none font-medium">Ganti</span>
+              </button>
+            )}
+            {onLockScreen && (
+              <button
+                type="button"
+                onClick={onLockScreen}
+                title="Kunci Layar"
+                aria-label="Kunci Layar"
+                className="w-[60px] min-h-[40px] flex flex-col items-center justify-center gap-1 rounded-xl text-zinc-300 hover:text-[#D4AF37] hover:bg-white/5 cursor-pointer transition-colors group"
+              >
+                <Lock className="w-4 h-4 text-zinc-400 group-hover:text-[#D4AF37] transition-colors" />
+                <span className="text-[10px] leading-none font-medium">Kunci</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onLogout}
@@ -262,6 +292,32 @@ export default function Sidebar({
                 </div>
               </div>
             </div>
+
+            {/* Quick Switch & Lock Screen */}
+            {(onSwitchOperator || onLockScreen) && (
+              <div className="grid grid-cols-2 gap-1.5 mb-2">
+                {onSwitchOperator && (
+                  <button
+                    type="button"
+                    onClick={onSwitchOperator}
+                    className="min-h-[38px] text-[11px] font-semibold text-zinc-200 flex items-center justify-center gap-1.5 rounded-xl bg-white/5 hover:bg-[#D4AF37]/15 hover:text-[#D4AF37] border border-white/10 cursor-pointer transition-colors"
+                  >
+                    <UserCheck className="w-3.5 h-3.5" />
+                    Ganti Kasir
+                  </button>
+                )}
+                {onLockScreen && (
+                  <button
+                    type="button"
+                    onClick={onLockScreen}
+                    className="min-h-[38px] text-[11px] font-semibold text-zinc-200 flex items-center justify-center gap-1.5 rounded-xl bg-white/5 hover:bg-[#D4AF37]/15 hover:text-[#D4AF37] border border-white/10 cursor-pointer transition-colors"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    Kunci
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Logout */}
             <button 

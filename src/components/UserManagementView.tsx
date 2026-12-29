@@ -14,7 +14,9 @@ import {
   AlertCircle, 
   CheckCircle,
   X,
-  Edit2
+  Edit2,
+  KeyRound,
+  MoreVertical
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { UserTableRowsSkeleton } from './Skeletons';
@@ -26,13 +28,15 @@ interface UserManagementViewProps {
   onAddTherapist: (therapist: Therapist) => Promise<void>;
   onUpdateTherapist: (id: string, updates: Partial<Therapist>) => Promise<void>;
   isOnline: boolean;
+  currentUserId?: string;
 }
 
 export default function UserManagementView({
   therapists = [],
   onAddTherapist,
   onUpdateTherapist,
-  isOnline
+  isOnline,
+  currentUserId
 }: UserManagementViewProps) {
   const [activeTab, setActiveTab] = useState<'staff' | 'therapists'>('staff');
   
@@ -60,6 +64,20 @@ export default function UserManagementView({
   const [isTherapistDrawerOpen, setIsTherapistDrawerOpen] = useState(false);
   const [editingTherapist, setEditingTherapist] = useState<Therapist | null>(null);
   const [therapistNameInput, setTherapistNameInput] = useState('');
+
+  // Operator PIN states
+  const [pinTargetUser, setPinTargetUser] = useState<SystemUser | null>(null);
+  const [newPinInput, setNewPinInput] = useState('');
+  const [showNewPin, setShowNewPin] = useState(false);
+  const [pinModalError, setPinModalError] = useState<string | null>(null);
+  const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openActionMenuId) return;
+    const handleClose = () => setOpenActionMenuId(null);
+    window.addEventListener('click', handleClose);
+    return () => window.removeEventListener('click', handleClose);
+  }, [openActionMenuId]);
 
   const fetchUsers = async () => {
     setIsLoading(true);
@@ -402,33 +420,76 @@ export default function UserManagementView({
                             </span>
                           </td>
                           <td className="py-4 px-6 text-right">
-                            {user.id === 'e0000000-0000-0000-0000-000000000001' ? (
-                              <span className="text-xs text-zinc-400 font-medium italic">Akun Utama Terkunci</span>
-                            ) : (
+                            <div
+                              className="relative inline-block text-left"
+                              onClick={(e) => e.stopPropagation()}
+                            >
                               <button
-                                onClick={() => handleToggleActive(user.id, user.is_active)}
+                                type="button"
+                                onClick={() =>
+                                  setOpenActionMenuId((prev) => (prev === user.id ? null : user.id))
+                                }
                                 disabled={actionLoading !== null}
-                                className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-semibold hover:underline cursor-pointer flex items-center gap-1.5 ml-auto bg-transparent border-none ${
-                                  user.is_active
-                                    ? 'text-rose-600 hover:text-[#C85C5C]'
-                                    : 'text-emerald-600 hover:text-emerald-800'
-                                }`}
+                                aria-label={`Aksi untuk ${user.nama_lengkap}`}
+                                aria-expanded={openActionMenuId === user.id}
+                                className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-[#D4AF37] transition-colors cursor-pointer"
                               >
                                 {actionLoading === user.id ? (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                ) : user.is_active ? (
-                                  <>
-                                    <UserX className="w-3.5 h-3.5" />
-                                    Nonaktifkan
-                                  </>
+                                  <Loader2 className="w-4 h-4 animate-spin" />
                                 ) : (
-                                  <>
-                                    <UserCheck className="w-3.5 h-3.5" />
-                                    Aktifkan
-                                  </>
+                                  <MoreVertical className="w-4 h-4" />
                                 )}
                               </button>
-                            )}
+
+                              {openActionMenuId === user.id && (
+                                <div className="absolute right-0 mt-1.5 w-48 rounded-2xl border border-white/10 bg-[#181A1F] shadow-2xl py-1.5 z-30">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenActionMenuId(null);
+                                      setPinTargetUser(user);
+                                      setNewPinInput('');
+                                      setPinModalError(null);
+                                    }}
+                                    className="w-full min-h-[40px] px-3.5 py-2 text-left text-xs font-semibold text-zinc-200 hover:bg-white/5 hover:text-[#D4AF37] flex items-center gap-2.5 cursor-pointer"
+                                  >
+                                    <KeyRound className="w-3.5 h-3.5 text-[#D4AF37]" />
+                                    Atur PIN
+                                  </button>
+
+                                  {user.id === 'e0000000-0000-0000-0000-000000000001' ? (
+                                    <div className="px-3.5 py-2 text-[11px] text-zinc-500 italic border-t border-white/5">
+                                      Akun Utama Terkunci
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenActionMenuId(null);
+                                        handleToggleActive(user.id, user.is_active);
+                                      }}
+                                      className={`w-full min-h-[40px] px-3.5 py-2 text-left text-xs font-semibold hover:bg-white/5 flex items-center gap-2.5 cursor-pointer border-t border-white/5 ${
+                                        user.is_active
+                                          ? 'text-rose-400 hover:text-rose-300'
+                                          : 'text-emerald-400 hover:text-emerald-300'
+                                      }`}
+                                    >
+                                      {user.is_active ? (
+                                        <>
+                                          <UserX className="w-3.5 h-3.5" />
+                                          Nonaktifkan
+                                        </>
+                                      ) : (
+                                        <>
+                                          <UserCheck className="w-3.5 h-3.5" />
+                                          Aktifkan
+                                        </>
+                                      )}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))
@@ -776,6 +837,138 @@ export default function UserManagementView({
                     </>
                   ) : (
                     'Simpan Kapster'
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Atur PIN Operator */}
+      {pinTargetUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#181A1F] shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-[#D4AF37]/15 flex items-center justify-center text-[#D4AF37]">
+                  <KeyRound className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-zinc-100">Atur PIN Operator</h3>
+                  <p className="text-xs text-zinc-400">{pinTargetUser.nama_lengkap}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPinTargetUser(null)}
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-200 hover:bg-white/5 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!/^\d{6}$/.test(newPinInput)) {
+                  setPinModalError('PIN harus terdiri dari tepat 6 digit angka.');
+                  return;
+                }
+                if (!isOnline) {
+                  setPinModalError('Pengaturan PIN membutuhkan koneksi internet aktif.');
+                  return;
+                }
+                setActionLoading('pin-submit');
+                setPinModalError(null);
+                try {
+                  const { data, error } = await supabase.rpc('set_operator_pin', {
+                    p_operator_id: pinTargetUser.id,
+                    p_new_pin: newPinInput,
+                    p_caller_id: currentUserId || null
+                  });
+                  if (error) throw error;
+                  if (data && data.success === false) {
+                    setPinModalError(data.message || 'Gagal memperbarui PIN.');
+                    return;
+                  }
+                  setSuccessMsg(`PIN untuk ${pinTargetUser.nama_lengkap} berhasil diperbarui.`);
+                  setPinTargetUser(null);
+                  setNewPinInput('');
+                  setShowNewPin(false);
+                } catch (err: any) {
+                  setPinModalError(err.message || 'Gagal menyimpan PIN operator.');
+                } finally {
+                  setActionLoading(null);
+                }
+              }}
+              className="p-6 space-y-4"
+            >
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold text-zinc-300">
+                    PIN Baru (6 Digit Angka)
+                  </label>
+                  <span className="text-[11px] font-semibold text-[#D4AF37] tabular-nums">
+                    {newPinInput.length}/6 digit
+                  </span>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showNewPin ? 'text' : 'password'}
+                    inputMode="numeric"
+                    maxLength={6}
+                    autoFocus
+                    value={newPinInput}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
+                      setNewPinInput(digits);
+                      if (pinModalError) setPinModalError(null);
+                    }}
+                    placeholder="Contoh: 482910"
+                    className="w-full min-h-[46px] pl-4 pr-11 py-2.5 rounded-xl bg-[#0F1012] border border-white/10 text-zinc-100 text-center text-lg tracking-[0.4em] font-mono focus:outline-none focus:border-[#D4AF37]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPin((prev) => !prev)}
+                    aria-label={showNewPin ? 'Sembunyikan PIN' : 'Lihat PIN'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-white/5 cursor-pointer"
+                  >
+                    {showNewPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                <p className="text-[11px] text-zinc-400 mt-1.5">
+                  PIN ini dipakai untuk Kunci Layar dan Ganti Kasir Cepat di tablet.
+                </p>
+              </div>
+
+              {pinModalError && (
+                <div className="p-3 rounded-xl border status-error text-xs font-medium flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                  <span>{pinModalError}</span>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPinTargetUser(null)}
+                  className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-zinc-300 border border-white/10 hover:bg-[#22252C] cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={actionLoading === 'pin-submit' || newPinInput.length !== 6}
+                  className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-[#0F1012] bg-[#D4AF37] hover:bg-[#E5C158] disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                >
+                  {actionLoading === 'pin-submit' ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      Menyimpan...
+                    </>
+                  ) : (
+                    'Simpan PIN'
                   )}
                 </button>
               </div>
