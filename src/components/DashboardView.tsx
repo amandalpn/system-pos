@@ -184,6 +184,62 @@ export default function DashboardView({
   const [isSyncingQueue, setIsSyncingQueue] = useState(false);
   const closeShiftLockRef = useRef(false);
   const [isClosingShift, setIsClosingShift] = useState(false);
+  const [closedShifts, setClosedShifts] = useState<Array<{
+    id: string;
+    operator_name: string;
+    start_time: string;
+    end_time: string | null;
+    starting_cash: number;
+    expected_cash: number;
+    actual_cash: number;
+  }>>([]);
+  const [isLoadingShiftHistory, setIsLoadingShiftHistory] = useState(false);
+  const [showAllShiftHistory, setShowAllShiftHistory] = useState(false);
+
+  const fetchClosedShifts = async () => {
+    if (userRole !== 'Owner/Manager' || !isOnline) return;
+    setIsLoadingShiftHistory(true);
+    try {
+      const { supabase } = await import('../lib/supabaseClient');
+      const { data, error } = await supabase
+        .from('cash_shifts')
+        .select('id, operator_name, start_time, end_time, starting_cash, expected_cash, actual_cash')
+        .eq('status', 'Closed')
+        .order('end_time', { ascending: false })
+        .limit(20);
+
+      if (!error && Array.isArray(data)) {
+        setClosedShifts(
+          data.map((row: any) => ({
+            id: row.id,
+            operator_name: row.operator_name || 'Kasir',
+            start_time: row.start_time,
+            end_time: row.end_time,
+            starting_cash: Number(row.starting_cash) || 0,
+            expected_cash: Number(row.expected_cash) || 0,
+            actual_cash: row.actual_cash !== null && row.actual_cash !== undefined ? Number(row.actual_cash) : 0,
+          }))
+        );
+      }
+    } catch (err) {
+      console.warn('Failed to fetch closed shift history:', err);
+    } finally {
+      setIsLoadingShiftHistory(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchClosedShifts();
+    const handleRefresh = () => {
+      void fetchClosedShifts();
+    };
+    window.addEventListener('shift-updated', handleRefresh);
+    window.addEventListener('global-sync-complete', handleRefresh);
+    return () => {
+      window.removeEventListener('shift-updated', handleRefresh);
+      window.removeEventListener('global-sync-complete', handleRefresh);
+    };
+  }, [userRole, isOnline]);
   const [actualCashInput, setActualCashInput] = useState('');
   const [confirmChecked, setConfirmChecked] = useState(false);
   const [isSystemDiagnosticsOpen, setIsSystemDiagnosticsOpen] = useState(false);
@@ -1255,6 +1311,189 @@ export default function DashboardView({
               </span>
             </div>
           </div>
+        </section>
+      )}
+
+      {/* ────────────────── RIWAYAT KAS SHIFT & AUDIT SELISIH (OWNER ONLY) ────────────────── */}
+      {userRole === 'Owner/Manager' && (
+        <section className="bg-[#181A1F] rounded-2xl p-6 border border-white/10 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
+                <Clock className="w-4 h-4 text-[#D4AF37]" />
+                Riwayat Kas Shift &amp; Audit Selisih
+              </h3>
+              <span className="bg-[#22252C] text-zinc-300 border border-white/10 text-xs font-medium px-2.5 py-0.5 rounded-full tabular-nums">
+                {closedShifts.length} shift
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={closedShifts.length === 0}
+                onClick={() => {
+                  const escapeCsv = (val: string | number) => {
+                    let str = String(val ?? '');
+                    if (typeof val === 'string' && /^[=+\-@]/.test(str)) {
+                      str = `'${str}`;
+                    }
+                    return `"${str.replace(/"/g, '""')}"`;
+                  };
+                  const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+                  const header = [
+                    'Operator',
+                    'Waktu Buka',
+                    'Waktu Tutup',
+                    'Modal Awal (IDR)',
+                    'Ekspektasi Laci (IDR)',
+                    'Fisik Aktual (IDR)',
+                    'Selisih (IDR)',
+                    'Status',
+                  ];
+                  const rows = closedShifts.map((s) => {
+                    const variance = s.actual_cash - s.expected_cash;
+                    const statusLabel = variance === 0 ? 'Sesuai' : variance > 0 ? 'Surplus' : 'Defisit';
+                    return [
+                      escapeCsv(s.operator_name),
+                      escapeCsv(new Date(s.start_time).toLocaleString('id-ID')),
+                      escapeCsv(s.end_time ? new Date(s.end_time).toLocaleString('id-ID') : '-'),
+                      escapeCsv(s.starting_cash),
+                      escapeCsv(s.expected_cash),
+                      escapeCsv(s.actual_cash),
+                      escapeCsv(variance),
+                      escapeCsv(statusLabel),
+                    ];
+                  });
+                  const csvContent = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
+                  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `riwayat-kas-shift-noircut-${todayStr}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl bg-[#22252C] border border-white/10 text-zinc-200 hover:border-[#D4AF37] hover:text-[#D4AF37] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Unduh CSV
+              </button>
+            </div>
+          </div>
+
+          {isLoadingShiftHistory && closedShifts.length === 0 ? (
+            <div className="space-y-2">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-12 rounded-xl bg-[#14161A] border border-white/10 animate-pulse" />
+              ))}
+            </div>
+          ) : closedShifts.length === 0 ? (
+            <div className="bg-[#14161A] border border-dashed border-white/10 rounded-xl p-5 text-center">
+              <p className="text-xs font-medium text-zinc-400">
+                Belum ada riwayat shift yang ditutup. Riwayat audit selisih laci akan muncul otomatis setelah kasir menutup shift.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-white/10 text-zinc-400">
+                      <th className="py-2.5 px-3 font-medium">Operator</th>
+                      <th className="py-2.5 px-3 font-medium">Waktu Shift</th>
+                      <th className="py-2.5 px-3 font-medium text-right">Modal Awal</th>
+                      <th className="py-2.5 px-3 font-medium text-right">Ekspektasi</th>
+                      <th className="py-2.5 px-3 font-medium text-right">Fisik Aktual</th>
+                      <th className="py-2.5 px-3 font-medium text-right">Selisih</th>
+                      <th className="py-2.5 px-3 font-medium text-center">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/10 tabular-nums">
+                    {(showAllShiftHistory ? closedShifts : closedShifts.slice(0, 6)).map((shift) => {
+                      const variance = shift.actual_cash - shift.expected_cash;
+                      const startDate = new Date(shift.start_time).toLocaleDateString('id-ID', {
+                        day: '2-digit',
+                        month: 'short',
+                      });
+                      const startClock = new Date(shift.start_time).toLocaleTimeString('id-ID', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      });
+                      const endClock = shift.end_time
+                        ? new Date(shift.end_time).toLocaleTimeString('id-ID', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : '-';
+
+                      return (
+                        <tr key={shift.id} className="nc-row-hover transition-colors">
+                          <td className="py-3 px-3 font-semibold text-zinc-100 whitespace-nowrap">
+                            {shift.operator_name}
+                          </td>
+                          <td className="py-3 px-3 text-zinc-300 whitespace-nowrap">
+                            {startDate} · {startClock} - {endClock}
+                          </td>
+                          <td className="py-3 px-3 text-right text-zinc-300 whitespace-nowrap">
+                            Rp {shift.starting_cash.toLocaleString('id-ID')}
+                          </td>
+                          <td className="py-3 px-3 text-right text-zinc-200 font-medium whitespace-nowrap">
+                            Rp {shift.expected_cash.toLocaleString('id-ID')}
+                          </td>
+                          <td className="py-3 px-3 text-right text-zinc-100 font-semibold whitespace-nowrap">
+                            Rp {shift.actual_cash.toLocaleString('id-ID')}
+                          </td>
+                          <td
+                            className={`py-3 px-3 text-right font-semibold whitespace-nowrap ${
+                              variance === 0
+                                ? 'text-zinc-300'
+                                : variance > 0
+                                  ? 'text-emerald-500'
+                                  : 'text-rose-500'
+                            }`}
+                          >
+                            {variance === 0
+                              ? 'Rp 0'
+                              : variance > 0
+                                ? `+Rp ${variance.toLocaleString('id-ID')}`
+                                : `-Rp ${Math.abs(variance).toLocaleString('id-ID')}`}
+                          </td>
+                          <td className="py-3 px-3 text-center whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${
+                                variance === 0
+                                  ? 'status-success'
+                                  : variance > 0
+                                    ? 'status-info'
+                                    : 'status-error'
+                              }`}
+                            >
+                              {variance === 0 ? 'Sesuai' : variance > 0 ? 'Surplus' : 'Defisit'}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {closedShifts.length > 6 && (
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowAllShiftHistory((prev) => !prev)}
+                    className="text-xs font-semibold text-zinc-300 hover:text-[#D4AF37] px-3 py-1.5 rounded-xl bg-[#14161A] border border-white/10 transition-colors cursor-pointer"
+                  >
+                    {showAllShiftHistory
+                      ? 'Tampilkan lebih sedikit'
+                      : `Tampilkan semua (${closedShifts.length} shift)`}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
         </section>
       )}
 
