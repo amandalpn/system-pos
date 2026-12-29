@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { 
   Plus, 
   Search, 
@@ -120,53 +120,60 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
+  const customerLockRef = useRef(false);
+
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (hasValidationError) return;
+    if (customerLockRef.current || hasValidationError) return;
 
-    if (editCustomerId) {
-      const existing = customers.find(c => c.id === editCustomerId);
-      if (!existing) {
-        console.error('Customer not found');
-        return;
+    customerLockRef.current = true;
+    try {
+      if (editCustomerId) {
+        const existing = customers.find(c => c.id === editCustomerId);
+        if (!existing) {
+          console.error('Customer not found');
+          return;
+        }
+
+        const updatedCustomer: Customer = {
+          ...existing,
+          id: editCustomerId,
+          name: formData.name,
+          phone: formData.phone.trim().replace(/\D/g, ''),
+          tier: formData.tier,
+          email: formData.email || undefined,
+          notes: formData.notes || undefined,
+          totalVisits: existing.totalVisits
+        };
+        onEditCustomer(updatedCustomer);
+      } else {
+        const newCustomer: Customer = {
+          id: crypto.randomUUID(),
+          name: formData.name,
+          phone: formData.phone.trim().replace(/\D/g, ''),
+          totalVisits: 0,
+          joinDate: new Date().toLocaleDateString('id-ID', { month: 'short', year: 'numeric' }),
+          tier: formData.tier,
+          email: formData.email || undefined,
+          notes: formData.notes || undefined
+        };
+        onAddCustomer(newCustomer);
       }
 
-      const updatedCustomer: Customer = {
-        ...existing,
-        id: editCustomerId,
-        name: formData.name,
-        phone: formData.phone.trim().replace(/\D/g, ''),
-        tier: formData.tier,
-        email: formData.email || undefined,
-        notes: formData.notes || undefined,
-        totalVisits: existing.totalVisits
-      };
-      onEditCustomer(updatedCustomer);
-    } else {
-      const newCustomer: Customer = {
-        id: crypto.randomUUID(),
-        name: formData.name,
-        phone: formData.phone.trim().replace(/\D/g, ''),
-        totalVisits: 0,
-        joinDate: new Date().toLocaleDateString('id-ID', { month: 'short', year: 'numeric' }),
-        tier: formData.tier,
-        email: formData.email || undefined,
-        notes: formData.notes || undefined
-      };
-      onAddCustomer(newCustomer);
+      setIsDrawerOpen(false);
+      setEditCustomerId(null);
+      setPhoneTouched(false);
+      
+      setFormData({
+        name: '',
+        phone: '',
+        email: '',
+        notes: '',
+        tier: 'Silver'
+      });
+    } finally {
+      customerLockRef.current = false;
     }
-
-    setIsDrawerOpen(false);
-    setEditCustomerId(null);
-    setPhoneTouched(false);
-    
-    setFormData({
-      name: '',
-      phone: '',
-      email: '',
-      notes: '',
-      tier: 'Silver'
-    });
   };
 
   const openNewCustomerDrawer = () => {

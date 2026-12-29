@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { 
   TrendingUp, 
@@ -182,6 +182,8 @@ export default function DashboardView({
   const [hoveredSlice, setHoveredSlice] = useState<number | null>(null);
   const [isCloseShiftModalOpen, setIsCloseShiftModalOpen] = useState(false);
   const [isSyncingQueue, setIsSyncingQueue] = useState(false);
+  const closeShiftLockRef = useRef(false);
+  const [isClosingShift, setIsClosingShift] = useState(false);
   const [actualCashInput, setActualCashInput] = useState('');
   const [confirmChecked, setConfirmChecked] = useState(false);
   const [isSystemDiagnosticsOpen, setIsSystemDiagnosticsOpen] = useState(false);
@@ -463,9 +465,12 @@ export default function DashboardView({
   };
 
   const handleConfirmCloseShift = async () => {
-    if (!shiftSummary?.id) return;
+    if (!shiftSummary?.id || closeShiftLockRef.current) return;
     const actualCash = parseFloat(actualCashInput);
     if (isNaN(actualCash)) return;
+
+    closeShiftLockRef.current = true;
+    setIsClosingShift(true);
 
     const payload = {
       id: shiftSummary.id,
@@ -517,6 +522,9 @@ export default function DashboardView({
     } catch (err) {
       console.error('Failed to close shift from dashboard:', err);
       alert('Gagal menutup shift. Silakan coba lagi.');
+    } finally {
+      closeShiftLockRef.current = false;
+      setIsClosingShift(false);
     }
   };
 
@@ -1429,15 +1437,15 @@ export default function DashboardView({
               </button>
               <button
                 onClick={handleConfirmCloseShift}
-                disabled={!confirmChecked || actualCashInput.trim() === ''}
+                disabled={!confirmChecked || actualCashInput.trim() === '' || isClosingShift}
                 className={`flex-1 text-xs font-bold uppercase tracking-wider py-3 rounded-xl transition-all text-center flex items-center justify-center gap-1.5 cursor-pointer ${
-                  confirmChecked && actualCashInput.trim() !== ''
+                  confirmChecked && actualCashInput.trim() !== '' && !isClosingShift
                     ? 'bg-[#D4AF37] text-[#0F1012] hover:bg-opacity-95 shadow-premium-sm'
                     : 'bg-[#14161A] border border-white/10 text-zinc-300 cursor-not-allowed'
                 }`}
               >
                 <Lock className="w-3.5 h-3.5" />
-                Tutup Shift
+                {isClosingShift ? 'Menutup...' : 'Tutup Shift'}
               </button>
             </div>
           </div>

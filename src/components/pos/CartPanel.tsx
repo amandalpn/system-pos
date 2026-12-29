@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trash2, FileText, AlertCircle, CloudOff, Camera, CheckCircle, Info, ShoppingBag } from 'lucide-react';
+import { Trash2, FileText, AlertCircle, CloudOff, Camera, CheckCircle, Info, ShoppingBag, Loader2 } from 'lucide-react';
 import { CartItem, Customer, Discount, Therapist } from '../../types';
 import PaymentSelector from './PaymentSelector';
 
@@ -16,6 +16,7 @@ interface CartPanelProps {
   customers: Customer[];
   CHECKOUT_V2_ENABLED: boolean;
   isCheckoutDisabled: boolean;
+  isCheckingOut?: boolean;
   hasPendingClose: boolean;
   hasMissingCapster?: boolean;
   requiresOfflineVerification: boolean;
@@ -47,6 +48,7 @@ export default function CartPanel({
   customers,
   CHECKOUT_V2_ENABLED,
   isCheckoutDisabled,
+  isCheckingOut = false,
   hasPendingClose,
   hasMissingCapster = false,
   requiresOfflineVerification,
@@ -326,16 +328,25 @@ export default function CartPanel({
       <div className="p-4 pt-3 bg-[#14161A] border-t border-white/10">
         <button
           onClick={handleCheckout}
-          disabled={isCheckoutDisabled}
+          disabled={isCheckoutDisabled || isCheckingOut}
           id="checkout-btn"
           className={`w-full min-h-[48px] py-3.5 rounded-xl font-semibold text-xs transition-colors flex items-center justify-center gap-2 ${
-            isCheckoutDisabled
+            isCheckoutDisabled || isCheckingOut
               ? 'bg-[var(--nc-elevated)] text-[var(--nc-text-muted)] border border-[var(--nc-border)] cursor-not-allowed'
               : 'bg-[#D4AF37] text-[#0F1012] hover:bg-[#E5C158] active:scale-[0.99] cursor-pointer'
           }`}
         >
-          <FileText className="w-4 h-4 flex-shrink-0" />
-          Bayar &amp; Cetak Struk
+          {isCheckingOut ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin flex-shrink-0" />
+              Memproses...
+            </>
+          ) : (
+            <>
+              <FileText className="w-4 h-4 flex-shrink-0" />
+              Bayar &amp; Cetak Struk
+            </>
+          )}
         </button>
         {hasPendingClose ? (
           <p className="text-center text-[11px] text-red-400 font-semibold mt-2 flex items-center justify-center gap-1">

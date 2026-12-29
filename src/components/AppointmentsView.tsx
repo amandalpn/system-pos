@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { 
   ChevronLeft, 
   ChevronRight, 
@@ -209,59 +209,67 @@ export default function AppointmentsView({
     return { isConflict: false, reason: '' };
   }, [formData, dynamicAppointments, activeTherapists]);
 
+  const bookingLockRef = useRef(false);
+
   const handleBookingSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (bookingLockRef.current) return;
     if (!formData.customerName && !formData.customerId) return;
 
-    // Find actual client name
-    let clientName = formData.customerName;
-    if (formData.customerId) {
-      const found = customers.find(c => c.id === formData.customerId);
-      if (found) clientName = found.name;
+    bookingLockRef.current = true;
+    try {
+      // Find actual client name
+      let clientName = formData.customerName;
+      if (formData.customerId) {
+        const found = customers.find(c => c.id === formData.customerId);
+        if (found) clientName = found.name;
+      }
+
+      const selectedTreatment = activeTreatments.find(t => t.id === formData.treatmentId) as (Treatment & { duration?: number }) | undefined;
+      const treatmentName = selectedTreatment ? selectedTreatment.nama_layanan : 'Signature Layanan';
+      const duration = selectedTreatment?.duration || 60;
+      const serviceId = selectedTreatment?.id || '00000000-0000-0000-0000-000000000000';
+      const customerId = formData.customerId || '00000000-0000-0000-0000-000000000000';
+
+      const [h, m] = formData.timeSlot.split(':').map(Number);
+      const totalMinutes = h * 60 + m + duration;
+      const endH = Math.floor(totalMinutes / 60);
+      const endM = totalMinutes % 60;
+      const endStr = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
+
+      const newApp: Appointment = {
+        id: crypto.randomUUID(),
+        customer_id: customerId,
+        therapist_id: formData.therapistId,
+        therapistName: formData.therapistName,
+        service_id: serviceId,
+        patientName: clientName || 'Walk-In Guest',
+        startTime: formData.timeSlot,
+        endTime: endStr,
+        label: treatmentName,
+        status: 'Scheduled',
+        notes: formData.notes
+      };
+
+      if (onAddAppointment) {
+        onAddAppointment(newApp);
+      }
+
+      setIsDrawerOpen(false);
+      // Reset — restore default therapist from active list
+      const defaultTherapist = activeTherapists[1] ?? activeTherapists[0];
+      setFormData({
+        customerId: '',
+        customerName: '',
+        therapistId: defaultTherapist?.id ?? '',
+        therapistName: defaultTherapist?.nama ?? '',
+        timeSlot: '13:00',
+        treatmentId: '',
+        notes: ''
+      });
+    } finally {
+      bookingLockRef.current = false;
     }
-
-    const selectedTreatment = activeTreatments.find(t => t.id === formData.treatmentId) as (Treatment & { duration?: number }) | undefined;
-    const treatmentName = selectedTreatment ? selectedTreatment.nama_layanan : 'Signature Layanan';
-    const duration = selectedTreatment?.duration || 60;
-    const serviceId = selectedTreatment?.id || '00000000-0000-0000-0000-000000000000';
-    const customerId = formData.customerId || '00000000-0000-0000-0000-000000000000';
-
-    const [h, m] = formData.timeSlot.split(':').map(Number);
-    const totalMinutes = h * 60 + m + duration;
-    const endH = Math.floor(totalMinutes / 60);
-    const endM = totalMinutes % 60;
-    const endStr = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
-
-    const newApp: Appointment = {
-      id: crypto.randomUUID(),
-      customer_id: customerId,
-      therapist_id: formData.therapistId,
-      therapistName: formData.therapistName,
-      service_id: serviceId,
-      patientName: clientName || 'Walk-In Guest',
-      startTime: formData.timeSlot,
-      endTime: endStr,
-      label: treatmentName,
-      status: 'Scheduled',
-      notes: formData.notes
-    };
-
-    if (onAddAppointment) {
-      onAddAppointment(newApp);
-    }
-
-    setIsDrawerOpen(false);
-    // Reset — restore default therapist from active list
-    const defaultTherapist = activeTherapists[1] ?? activeTherapists[0];
-    setFormData({
-      customerId: '',
-      customerName: '',
-      therapistId: defaultTherapist?.id ?? '',
-      therapistName: defaultTherapist?.nama ?? '',
-      timeSlot: '13:00',
-      treatmentId: '',
-      notes: ''
-    });
   };
 
   return (

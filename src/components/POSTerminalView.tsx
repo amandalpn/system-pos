@@ -375,53 +375,62 @@ export default function POSTerminalView({
 
   const isOperatorNameValid = operatorNameInput.trim().length >= 3;
   const isOpenShiftReady = startingCashInput !== '' && isOperatorNameValid && !!isAuthReady;
+  const shiftActionLockRef = useRef(false);
+  const [isShiftSubmitting, setIsShiftSubmitting] = useState(false);
 
   const handleOpenShift = async () => {
-    if (!isOpenShiftReady) return;
-    const shiftId = crypto.randomUUID();
-    const operatorName = operatorNameInput.trim();
-    const startingCash = parseFloat(startingCashInput);
+    if (!isOpenShiftReady || shiftActionLockRef.current) return;
+    shiftActionLockRef.current = true;
+    setIsShiftSubmitting(true);
+    try {
+      const shiftId = crypto.randomUUID();
+      const operatorName = operatorNameInput.trim();
+      const startingCash = parseFloat(startingCashInput);
 
-    const newShiftData: CashShift = {
-      id: shiftId,
-      cashier_id: cleanCashierId,
-      operator_name: operatorName,
-      starting_cash: isNaN(startingCash) ? 0 : startingCash,
-      expected_cash: isNaN(startingCash) ? 0 : startingCash,
-      status: 'Open',
-      start_time: new Date().toISOString(),
-    };
+      const newShiftData: CashShift = {
+        id: shiftId,
+        cashier_id: cleanCashierId,
+        operator_name: operatorName,
+        starting_cash: isNaN(startingCash) ? 0 : startingCash,
+        expected_cash: isNaN(startingCash) ? 0 : startingCash,
+        status: 'Open',
+        start_time: new Date().toISOString(),
+      };
 
-    setActiveShift(newShiftData);
-    await saveActiveShift(newShiftData);
+      setActiveShift(newShiftData);
+      await saveActiveShift(newShiftData);
 
-    const payload = {
-      id: shiftId,
-      cashier_id: cleanCashierId,
-      operator_name: operatorName,
-      starting_cash: newShiftData.starting_cash,
-      expected_cash: newShiftData.expected_cash,
-      status: 'Open',
-      start_time: newShiftData.start_time
-    };
+      const payload = {
+        id: shiftId,
+        cashier_id: cleanCashierId,
+        operator_name: operatorName,
+        starting_cash: newShiftData.starting_cash,
+        expected_cash: newShiftData.expected_cash,
+        status: 'Open',
+        start_time: newShiftData.start_time
+      };
 
-    if (isOnline) {
-      try {
-        const { supabase } = await import('../lib/supabaseClient');
-        const { error } = await supabase.from('cash_shifts').insert(payload);
-        if (error) throw error;
-      } catch (err: any) {
-        console.error('Failed to open shift on server, queuing offline:', err);
+      if (isOnline) {
+        try {
+          const { supabase } = await import('../lib/supabaseClient');
+          const { error } = await supabase.from('cash_shifts').insert(payload);
+          if (error) throw error;
+        } catch (err: any) {
+          console.error('Failed to open shift on server, queuing offline:', err);
+          await safeAddToQueue({ type: 'CREATE_CASH_SHIFT', payload });
+          onRefreshQueues();
+        }
+      } else {
         await safeAddToQueue({ type: 'CREATE_CASH_SHIFT', payload });
         onRefreshQueues();
       }
-    } else {
-      await safeAddToQueue({ type: 'CREATE_CASH_SHIFT', payload });
-      onRefreshQueues();
-    }
 
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('shift-updated'));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('shift-updated'));
+      }
+    } finally {
+      shiftActionLockRef.current = false;
+      setIsShiftSubmitting(false);
     }
   };
 
@@ -508,51 +517,57 @@ export default function POSTerminalView({
   }, [isCloseShiftModalOpen, activeShift?.id, shiftPettyCashTotal, offlineQueue, isOnline]);
 
   const handleCloseShift = async () => {
-    if (!activeShift?.id || !actualCashInput || !isAuthReady) return;
+    if (!activeShift?.id || !actualCashInput || !isAuthReady || shiftActionLockRef.current) return;
+    shiftActionLockRef.current = true;
+    setIsShiftSubmitting(true);
+    try {
+      const actualCash = parseFloat(actualCashInput);
+      const { expectedCash } = await computeShiftCashBreakdown(activeShift);
 
-    const actualCash = parseFloat(actualCashInput);
-    const { expectedCash } = await computeShiftCashBreakdown(activeShift);
+      const payload = {
+        id: activeShift.id,
+        end_time: new Date().toISOString(),
+        actual_cash: isNaN(actualCash) ? 0 : actualCash,
+        expected_cash: isNaN(expectedCash) ? 0 : expectedCash,
+        status: 'Closed'
+      };
 
-    const payload = {
-      id: activeShift.id,
-      end_time: new Date().toISOString(),
-      actual_cash: isNaN(actualCash) ? 0 : actualCash,
-      expected_cash: isNaN(expectedCash) ? 0 : expectedCash,
-      status: 'Closed'
-    };
+      if (isOnline) {
+        try {
+          const { supabase } = await import('../lib/supabaseClient');
+          const { error } = await supabase
+            .from('cash_shifts')
+            .update({
+              end_time: payload.end_time,
+              actual_cash: payload.actual_cash,
+              expected_cash: payload.expected_cash,
+              status: 'Closed'
+            })
+            .eq('id', payload.id);
 
-    if (isOnline) {
-      try {
-        const { supabase } = await import('../lib/supabaseClient');
-        const { error } = await supabase
-          .from('cash_shifts')
-          .update({
-            end_time: payload.end_time,
-            actual_cash: payload.actual_cash,
-            expected_cash: payload.expected_cash,
-            status: 'Closed'
-          })
-          .eq('id', payload.id);
-
-        if (error) throw error;
-      } catch (err: any) {
-        console.error('Failed to close shift, queuing offline:', err);
+          if (error) throw error;
+        } catch (err: any) {
+          console.error('Failed to close shift, queuing offline:', err);
+          await safeAddToQueue({ type: 'CLOSE_CASH_SHIFT', payload });
+          onRefreshQueues();
+        }
+      } else {
         await safeAddToQueue({ type: 'CLOSE_CASH_SHIFT', payload });
         onRefreshQueues();
       }
-    } else {
-      await safeAddToQueue({ type: 'CLOSE_CASH_SHIFT', payload });
-      onRefreshQueues();
-    }
 
-    await clearActiveShift();
-    setActiveShift(null);
-    setOperatorNameInput('');
-    setActualCashInput('');
-    setIsCloseShiftModalOpen(false);
+      await clearActiveShift();
+      setActiveShift(null);
+      setOperatorNameInput('');
+      setActualCashInput('');
+      setIsCloseShiftModalOpen(false);
 
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('shift-updated'));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('shift-updated'));
+      }
+    } finally {
+      shiftActionLockRef.current = false;
+      setIsShiftSubmitting(false);
     }
   };
 
@@ -761,143 +776,155 @@ export default function POSTerminalView({
     }
   };
 
+  const checkoutLockRef = useRef(false);
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
+
   const handleCheckout = async () => {
-    const txId = crypto.randomUUID();
-    const nowIso = new Date().toISOString();
-    const sessionId = crypto.randomUUID();
+    if (checkoutLockRef.current || isCheckoutDisabled) return;
+    checkoutLockRef.current = true;
+    setIsCheckingOut(true);
 
-    const cartItems = cart.map((item) => ({
-      service_id: item.treatment.id,
-      nama_layanan: item.treatment.nama_layanan,
-      harga_jual: item.treatment.harga_jual,
-      quantity: item.quantity,
-      capster_id: item.capster_id || undefined,
-      capster_name: item.capster_name || undefined,
-    }));
+    try {
+      const txId = crypto.randomUUID();
+      const nowIso = new Date().toISOString();
+      const sessionId = crypto.randomUUID();
 
-    const finalCustomerId = CHECKOUT_V2_ENABLED ? null : selectedCustomerId;
-    const finalCustomerName = CHECKOUT_V2_ENABLED ? null : activeCustomer.name;
-    const finalCustomerPhone = CHECKOUT_V2_ENABLED ? null : null;
-
-    const tx: OfflineTransaction = {
-      id: txId,
-      session_id: sessionId,
-      customer_id: finalCustomerId,
-      customer_name: finalCustomerName,
-      customer_phone: finalCustomerPhone,
-      processed_by: cleanCashierId,
-      shift_id: activeShift?.id || undefined,
-      operator_name: activeShift?.operator_name || undefined,
-      appointment_id: activeAppointmentId,
-      discount_id: activeCustomer.discount_id || undefined,
-      discount_amount: discountAmount,
-      payment_method: paymentMethod,
-      offline_sender: requiresOfflineVerification && offlineVerificationMode === 'sender' ? senderName.trim() : undefined,
-      offline_media: requiresOfflineVerification && offlineVerificationMode === 'photo' && compressedImageMeta ? compressedImageMeta.base64 : undefined,
-      status: 'Done',
-      total_amount: grandTotal,
-      created_at: nowIso,
-      cart: cartItems,
-      items: cartItems.map(item => ({
-        service_id: item.service_id,
-        price_at_sale: item.harga_jual,
+      const cartItems = cart.map((item) => ({
+        service_id: item.treatment.id,
+        nama_layanan: item.treatment.nama_layanan,
+        harga_jual: item.treatment.harga_jual,
         quantity: item.quantity,
-        capster_id: item.capster_id,
-        capster_name: item.capster_name,
-      }))
-    };
+        capster_id: item.capster_id || undefined,
+        capster_name: item.capster_name || undefined,
+      }));
 
-    if (typeof sessionStorage !== 'undefined') {
-      sessionStorage.setItem('fsrms_last_tx_debug', JSON.stringify(tx));
-    }
+      const finalCustomerId = CHECKOUT_V2_ENABLED ? null : selectedCustomerId;
+      const finalCustomerName = CHECKOUT_V2_ENABLED ? null : activeCustomer.name;
+      const finalCustomerPhone = CHECKOUT_V2_ENABLED ? null : null;
 
-    let updatedCusts = [...customers];
-
-    if (isOnline) {
-      try {
-        const { supabase } = await import('../lib/supabaseClient');
-        const { error: txErr } = await supabase.from('transactions').insert({
-          id: tx.id,
-          session_id: tx.session_id,
-          customer_id: tx.customer_id,
-          customer_name: tx.customer_name,
-          customer_phone: tx.customer_phone,
-          processed_by: tx.processed_by,
-          shift_id: tx.shift_id || null,
-          appointment_id: tx.appointment_id || null,
-          discount_id: tx.discount_id || null,
-          discount_amount: tx.discount_amount,
-          payment_method: tx.payment_method,
-          offline_sender: tx.offline_sender || null,
-          offline_media: tx.offline_media || null,
-          status: 'Draft',
-          total_amount: tx.total_amount,
-          created_at: tx.created_at
-        });
-
-        if (txErr) throw txErr;
-
-        const itemsToInsert = tx.items.map(item => ({
-          transaction_id: tx.id,
+      const tx: OfflineTransaction = {
+        id: txId,
+        session_id: sessionId,
+        customer_id: finalCustomerId,
+        customer_name: finalCustomerName,
+        customer_phone: finalCustomerPhone,
+        processed_by: cleanCashierId,
+        shift_id: activeShift?.id || undefined,
+        operator_name: activeShift?.operator_name || undefined,
+        appointment_id: activeAppointmentId,
+        discount_id: activeCustomer.discount_id || undefined,
+        discount_amount: discountAmount,
+        payment_method: paymentMethod,
+        offline_sender: requiresOfflineVerification && offlineVerificationMode === 'sender' ? senderName.trim() : undefined,
+        offline_media: requiresOfflineVerification && offlineVerificationMode === 'photo' && compressedImageMeta ? compressedImageMeta.base64 : undefined,
+        status: 'Done',
+        total_amount: grandTotal,
+        created_at: nowIso,
+        cart: cartItems,
+        items: cartItems.map(item => ({
           service_id: item.service_id,
-          price_at_sale: item.price_at_sale,
+          price_at_sale: item.harga_jual,
           quantity: item.quantity,
-          capster_id: item.capster_id || null,
-        }));
+          capster_id: item.capster_id,
+          capster_name: item.capster_name,
+        }))
+      };
 
-        const { error: itemsErr } = await supabase.from('transaction_items').insert(itemsToInsert);
-        if (itemsErr) throw itemsErr;
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem('fsrms_last_tx_debug', JSON.stringify(tx));
+      }
 
-        const { error: statusErr } = await supabase
-          .from('transactions')
-          .update({ status: 'Done' })
-          .eq('id', tx.id);
-        if (statusErr) throw statusErr;
+      let updatedCusts = [...customers];
 
-        if (tx.appointment_id) {
-          const payload = { status: 'Done' };
-          await supabase.from('appointments').update(payload).eq('id', tx.appointment_id);
-        }
-
-        if (finalCustomerId) {
-          updatedCusts = updatedCusts.map((c) => {
-            if (c.id === finalCustomerId) {
-              const visits = c.totalVisits + 1;
-              const currentOmset = (c.totalOmset || 0) + grandTotal;
-              let nextTier: 'Silver' | 'Gold' | 'Platinum' = 'Silver';
-              if (currentOmset >= 5000000 && visits >= 25) nextTier = 'Platinum';
-              else if (currentOmset >= 2000000 && visits >= 10) nextTier = 'Gold';
-              else nextTier = 'Silver';
-              return { ...c, totalVisits: visits, totalOmset: currentOmset, tier: nextTier };
-            }
-            return c;
+      if (isOnline) {
+        try {
+          const { supabase } = await import('../lib/supabaseClient');
+          const { error: txErr } = await supabase.from('transactions').insert({
+            id: tx.id,
+            session_id: tx.session_id,
+            customer_id: tx.customer_id,
+            customer_name: tx.customer_name,
+            customer_phone: tx.customer_phone,
+            processed_by: tx.processed_by,
+            shift_id: tx.shift_id || null,
+            appointment_id: tx.appointment_id || null,
+            discount_id: tx.discount_id || null,
+            discount_amount: tx.discount_amount,
+            payment_method: tx.payment_method,
+            offline_sender: tx.offline_sender || null,
+            offline_media: tx.offline_media || null,
+            status: 'Draft',
+            total_amount: tx.total_amount,
+            created_at: tx.created_at
           });
-        }
 
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('global-sync-complete'));
-        }
+          if (txErr) throw txErr;
 
-      } catch (err) {
-        console.error('Online checkout failed, queuing offline:', err);
+          const itemsToInsert = tx.items.map(item => ({
+            transaction_id: tx.id,
+            service_id: item.service_id,
+            price_at_sale: item.price_at_sale,
+            quantity: item.quantity,
+            capster_id: item.capster_id || null,
+          }));
+
+          const { error: itemsErr } = await supabase.from('transaction_items').insert(itemsToInsert);
+          if (itemsErr) throw itemsErr;
+
+          const { error: statusErr } = await supabase
+            .from('transactions')
+            .update({ status: 'Done' })
+            .eq('id', tx.id);
+          if (statusErr) throw statusErr;
+
+          if (tx.appointment_id) {
+            const payload = { status: 'Done' };
+            await supabase.from('appointments').update(payload).eq('id', tx.appointment_id);
+          }
+
+          if (finalCustomerId) {
+            updatedCusts = updatedCusts.map((c) => {
+              if (c.id === finalCustomerId) {
+                const visits = c.totalVisits + 1;
+                const currentOmset = (c.totalOmset || 0) + grandTotal;
+                let nextTier: 'Silver' | 'Gold' | 'Platinum' = 'Silver';
+                if (currentOmset >= 5000000 && visits >= 25) nextTier = 'Platinum';
+                else if (currentOmset >= 2000000 && visits >= 10) nextTier = 'Gold';
+                else nextTier = 'Silver';
+                return { ...c, totalVisits: visits, totalOmset: currentOmset, tier: nextTier };
+              }
+              return c;
+            });
+          }
+
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('global-sync-complete'));
+          }
+
+        } catch (err) {
+          console.error('Online checkout failed, queuing offline:', err);
+          await safeAddToQueue({ type: 'CREATE_TRANSACTION', payload: tx });
+          onRefreshQueues();
+        }
+      } else {
         await safeAddToQueue({ type: 'CREATE_TRANSACTION', payload: tx });
         onRefreshQueues();
       }
-    } else {
-      await safeAddToQueue({ type: 'CREATE_TRANSACTION', payload: tx });
-      onRefreshQueues();
-    }
 
-    onAddTransaction(grandTotal, updatedCusts, activeAppointmentId);
-    setLastTransactionId(tx.id);
-    if (CHECKOUT_V2_ENABLED) {
-      setCapturedCustomerName('Walk-in Guest');
-      setCaptureName('');
-      setCaptureWA('');
-      setCaptureError('');
-      setIsCustomerCaptureOpen(true);
-    } else {
-      setIsCheckoutSuccessOpen(true);
+      onAddTransaction(grandTotal, updatedCusts, activeAppointmentId);
+      setLastTransactionId(tx.id);
+      if (CHECKOUT_V2_ENABLED) {
+        setCapturedCustomerName('Walk-in Guest');
+        setCaptureName('');
+        setCaptureWA('');
+        setCaptureError('');
+        setIsCustomerCaptureOpen(true);
+      } else {
+        setIsCheckoutSuccessOpen(true);
+      }
+    } finally {
+      checkoutLockRef.current = false;
+      setIsCheckingOut(false);
     }
   };
 
@@ -1307,11 +1334,11 @@ export default function POSTerminalView({
 
           <button
             onClick={handleOpenShift}
-            disabled={!isOpenShiftReady}
+            disabled={!isOpenShiftReady || isShiftSubmitting}
             id="open-shift-btn"
             className="w-full min-h-[46px] bg-[#D4AF37] text-[#0F1012] font-semibold text-xs py-3 rounded-xl hover:bg-[#E5C158] active:scale-[0.99] transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
-            Buka Shift &amp; Jualan
+            {isShiftSubmitting ? 'Membuka Shift...' : 'Buka Shift & Jualan'}
           </button>
 
           {!isOpenShiftReady && (
@@ -1411,6 +1438,7 @@ export default function POSTerminalView({
           customers={customers}
           CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
           isCheckoutDisabled={isCheckoutDisabled}
+          isCheckingOut={isCheckingOut}
           hasPendingClose={hasPendingClose}
           hasMissingCapster={hasMissingCapster}
           requiresOfflineVerification={requiresOfflineVerification}
@@ -1460,6 +1488,7 @@ export default function POSTerminalView({
                 customers={customers}
                 CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
                 isCheckoutDisabled={isCheckoutDisabled}
+                isCheckingOut={isCheckingOut}
                 hasPendingClose={hasPendingClose}
                 hasMissingCapster={hasMissingCapster}
                 requiresOfflineVerification={requiresOfflineVerification}
@@ -1828,10 +1857,10 @@ export default function POSTerminalView({
               </button>
               <button
                 onClick={handleCloseShift}
-                disabled={!actualCashInput}
+                disabled={!actualCashInput || isShiftSubmitting}
                 className="flex-1 min-h-[44px] bg-red-600 text-white font-semibold text-xs py-2.5 rounded-xl hover:bg-red-500 transition-colors disabled:opacity-50 cursor-pointer"
               >
-                Tutup Shift
+                {isShiftSubmitting ? 'Menutup...' : 'Tutup Shift'}
               </button>
             </div>
           </div>
