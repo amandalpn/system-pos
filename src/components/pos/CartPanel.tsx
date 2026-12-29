@@ -1,10 +1,11 @@
 import React from 'react';
-import { Trash2, FileText, AlertCircle, CloudOff, Camera, CheckCircle, Info, ShoppingBag, Loader2 } from 'lucide-react';
-import { CartItem, Customer, Discount, Therapist } from '../../types';
+import { Trash2, FileText, AlertCircle, CloudOff, Camera, CheckCircle, Info, ShoppingBag, Loader2, Plus, Minus } from 'lucide-react';
+import { CartItem, Customer, Discount, Therapist, Treatment } from '../../types';
 import PaymentSelector from './PaymentSelector';
 
 interface CartPanelProps {
   cart: CartItem[];
+  addToCart?: (treatment: Treatment) => void;
   removeFromCart: (treatmentId: string) => void;
   subtotal: number;
   discountAmount: number;
@@ -37,6 +38,7 @@ interface CartPanelProps {
 
 export default function CartPanel({
   cart,
+  addToCart,
   removeFromCart,
   subtotal,
   discountAmount,
@@ -131,12 +133,33 @@ export default function CartPanel({
                   <span className="text-xs font-bold text-[#D4AF37] tabular-nums whitespace-nowrap">
                     Rp {(item.treatment.harga_jual * item.quantity).toLocaleString('id-ID')}
                   </span>
-                  <button
-                    onClick={() => removeFromCart(item.treatment.id)}
-                    className="text-red-400 mt-2 opacity-80 hover:opacity-100 transition-opacity p-2 hover:bg-red-500/15 rounded-xl cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1 mt-2">
+                    <button
+                      type="button"
+                      onClick={() => removeFromCart(item.treatment.id)}
+                      aria-label={item.quantity > 1 ? 'Kurangi jumlah' : 'Hapus layanan'}
+                      className={`w-8 h-8 flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                        item.quantity > 1
+                          ? 'bg-[#22252C] border-white/10 text-zinc-200 hover:border-[#D4AF37]'
+                          : 'bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20'
+                      }`}
+                    >
+                      {item.quantity > 1 ? <Minus className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
+                    </button>
+                    <span className="min-w-[24px] text-center text-xs font-bold tabular-nums text-zinc-100">
+                      {item.quantity}
+                    </span>
+                    {addToCart && (
+                      <button
+                        type="button"
+                        onClick={() => addToCart(item.treatment)}
+                        aria-label="Tambah jumlah"
+                        className="w-8 h-8 flex items-center justify-center rounded-lg bg-[#22252C] border border-white/10 text-zinc-200 hover:border-[#D4AF37] hover:text-[#D4AF37] transition-colors cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
               {updateCartItemCapster && (

@@ -1427,6 +1427,7 @@ export default function POSTerminalView({
       <div className="hidden md:flex md:w-[320px] lg:w-[380px] flex-shrink-0 flex-col min-h-0 h-full">
         <CartPanel
           cart={cart}
+          addToCart={addToCart}
           removeFromCart={removeFromCart}
           subtotal={subtotal}
           discountAmount={discountAmount}
@@ -1477,6 +1478,7 @@ export default function POSTerminalView({
             <div className="flex-1 overflow-y-auto p-4 pb-20">
               <CartPanel
                 cart={cart}
+                addToCart={addToCart}
                 removeFromCart={removeFromCart}
                 subtotal={subtotal}
                 discountAmount={discountAmount}

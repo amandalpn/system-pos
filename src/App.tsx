@@ -986,6 +986,44 @@ export default function App() {
     }
   };
 
+  const handleUpdateTreatment = async (treatment: Treatment) => {
+    const updateFields = {
+      nama_layanan: treatment.nama_layanan,
+      kategori: treatment.kategori,
+      harga_jual: treatment.harga_jual,
+      description: treatment.description || null,
+    };
+
+    if (isOnline) {
+      const { supabase } = await import('./lib/supabaseClient');
+      const { data: updatedSvc, error } = await supabase
+        .from('services')
+        .update(updateFields)
+        .eq('id', treatment.id)
+        .select();
+
+      if (error) {
+        console.error('Supabase Update Failed:', error.message);
+        throw new Error(error.message);
+      }
+
+      const finalRow = updatedSvc && updatedSvc[0] ? { ...treatment, ...updatedSvc[0] } : treatment;
+      try {
+        const db = await openSecureDB();
+        const tx = db.transaction('LOCAL_SERVICE_CACHE', 'readwrite');
+        await tx.objectStore('LOCAL_SERVICE_CACHE').put(finalRow);
+        await tx.done;
+      } catch {
+        // Ignore IDB cache sync failure
+      }
+
+      setServices((prev) => prev.map((s) => (s.id === treatment.id ? { ...s, ...finalRow } : s)));
+      pushNotification(`Layanan "${treatment.nama_layanan}" berhasil diperbarui.`);
+    } else {
+      throw new Error('Edit layanan membutuhkan koneksi internet untuk sinkronisasi ke Supabase.');
+    }
+  };
+
   const handleDeleteTreatment = async (id: string) => {
     if (isOnline) {
       try {
@@ -1317,11 +1355,14 @@ export default function App() {
     // Move status to 'In Progress' via unified helper
     await updateAppointmentStatus(app, 'In Progress');
 
-    // Centralize preFilledCart draft details (align Guest Customer ID)
+    // Centralize preFilledCart draft details (align Guest Customer ID & include capster)
+    const matchedTherapist = therapists.find((th) => th.id === app.therapist_id);
     setPosDraft({
       customerId: app.customer_id || '00000000-0000-0000-0000-000000000000',
       treatmentId: app.service_id,
-      appointmentId: app.id
+      appointmentId: app.id,
+      capsterId: app.therapist_id || undefined,
+      capsterName: matchedTherapist?.nama || app.therapistName || undefined,
     });
 
     // Redirect to POS tab
@@ -1836,6 +1877,7 @@ export default function App() {
               <ServiceCatalogView 
                 treatments={treatments} 
                 onAddTreatment={handleAddTreatment} 
+                onUpdateTreatment={handleUpdateTreatment}
                 onDeleteTreatment={handleDeleteTreatment} 
                 userRole={userRole}
               />
@@ -2011,10 +2053,12 @@ export default function App() {
                 )}
               </div>
 
-              {/* Detailed IndexedDB Queue Inspector Dashboard */}
-              <Suspense fallback={<QueueInspectorSkeleton />}>
-                <QueueInspector userRole={userRole} />
-              </Suspense>
+              {/* Detailed IndexedDB Queue Inspector Dashboard (Owner/Manager only) */}
+              {userRole === 'Owner/Manager' && (
+                <Suspense fallback={<QueueInspectorSkeleton />}>
+                  <QueueInspector userRole={userRole} />
+                </Suspense>
+              )}
 
               {/* Developer walkthrough hints */}
               <div className="bg-[#181A1F] border border-white/10 rounded-2xl p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-3">

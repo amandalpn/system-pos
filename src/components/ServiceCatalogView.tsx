@@ -1,8 +1,9 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   Plus, 
   Search, 
   Trash2, 
+  Pencil,
   X, 
   AlertCircle,
   Scissors
@@ -13,18 +14,30 @@ import { CategoryFilterPopover } from './ui/CategoryFilterPopover';
 interface ServiceCatalogViewProps {
   treatments: Treatment[];
   onAddTreatment: (layanan: Treatment) => Promise<void> | void;
+  onUpdateTreatment?: (layanan: Treatment) => Promise<void> | void;
   onDeleteTreatment: (id: string) => void;
   userRole?: string;
 }
 
-export default function ServiceCatalogView({ treatments, onAddTreatment, onDeleteTreatment, userRole }: ServiceCatalogViewProps) {
+export default function ServiceCatalogView({ treatments, onAddTreatment, onUpdateTreatment, onDeleteTreatment, userRole }: ServiceCatalogViewProps) {
   const PAGE_SIZE = 24;
   const [activeCategory, setActiveCategory] = useState('Semua');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [editingTreatment, setEditingTreatment] = useState<Treatment | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [isSaving, setIsSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const submitLockRef = useRef(false);
+
+  const availableCategories = useMemo(() => {
+    const set = new Set<string>(['Hair Care', 'Reflexology', 'Body Massage']);
+    treatments.forEach((t) => {
+      const cat = (t.kategori || '').trim();
+      if (cat) set.add(cat);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'id'));
+  }, [treatments]);
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
@@ -71,26 +84,34 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
     });
   }, [treatments, activeCategory, searchTerm]);
 
-  // Form Submit handler
+  // Form Submit handler (Add or Edit)
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isPriceInvalid) return;
+    if (isPriceInvalid || submitLockRef.current) return;
 
-    const newTreatment: Treatment = {
-      id: crypto.randomUUID(),
-      nama_layanan: formData.nama_layanan || 'Signature Layanan',
+    submitLockRef.current = true;
+    const payload: Treatment = {
+      ...(editingTreatment || {}),
+      id: editingTreatment ? editingTreatment.id : crypto.randomUUID(),
+      nama_layanan: formData.nama_layanan.trim() || 'Signature Layanan',
       kategori: formData.kategori,
       harga_jual: Number(formData.harga_jual),
-      description: formData.description || 'Premium layanan service.',
-      availableOffline: true,
+      duration: Number(formData.duration) || 60,
+      description: formData.description.trim() || 'Premium layanan service.',
+      availableOffline: editingTreatment?.availableOffline ?? true,
       icon: formData.kategori === 'Hair Care' ? 'content_cut' : formData.kategori === 'Reflexology' ? 'spa' : 'face'
     };
 
     try {
       setIsSaving(true);
       setSubmitError(null);
-      await onAddTreatment(newTreatment);
+      if (editingTreatment && onUpdateTreatment) {
+        await onUpdateTreatment(payload);
+      } else {
+        await onAddTreatment(payload);
+      }
       setIsDrawerOpen(false);
+      setEditingTreatment(null);
       
       setFormData({
         nama_layanan: '',
@@ -103,11 +124,13 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
       console.error("Gagal menyimpan layanan ke Supabase:", err);
       setSubmitError(err.message || 'Gagal menyimpan layanan ke server cloud.');
     } finally {
+      submitLockRef.current = false;
       setIsSaving(false);
     }
   };
 
   const handleOpenDrawer = () => {
+    setEditingTreatment(null);
     setSubmitError(null);
     setIsSaving(false);
     setFormData({
@@ -116,6 +139,20 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
       harga_jual: '',
       duration: 60,
       description: ''
+    });
+    setIsDrawerOpen(true);
+  };
+
+  const handleOpenEditDrawer = (layanan: Treatment) => {
+    setEditingTreatment(layanan);
+    setSubmitError(null);
+    setIsSaving(false);
+    setFormData({
+      nama_layanan: layanan.nama_layanan,
+      kategori: (layanan.kategori || '').trim() || 'Hair Care',
+      harga_jual: layanan.harga_jual,
+      duration: layanan.duration || 60,
+      description: layanan.description || ''
     });
     setIsDrawerOpen(true);
   };
@@ -196,11 +233,24 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
                 </div>
 
                 {userRole !== 'Terapis' && (
-                  <div className="flex gap-1 md:opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    {onUpdateTreatment && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditDrawer(layanan)}
+                        className="min-w-[34px] min-h-[34px] flex items-center justify-center text-zinc-400 hover:text-[#D4AF37] rounded-lg hover:bg-[#22252C] cursor-pointer transition-colors"
+                        title="Edit Layanan"
+                        aria-label={`Edit ${layanan.nama_layanan}`}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                     <button 
+                      type="button"
                       onClick={() => onDeleteTreatment(layanan.id)}
-                      className="p-1 text-rose-500 hover:text-white rounded-lg hover:bg-rose-500 cursor-pointer transition-colors"
+                      className="min-w-[34px] min-h-[34px] flex items-center justify-center text-rose-500 hover:text-white rounded-lg hover:bg-rose-500 cursor-pointer transition-colors"
                       title="Hapus Layanan"
+                      aria-label={`Hapus ${layanan.nama_layanan}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -264,7 +314,7 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
             <div className="flex justify-between items-center px-6 py-4 border-b border-white/10 bg-[#181A1F]">
               <h2 className="text-base font-bold text-zinc-100 flex items-center gap-2">
                 <Scissors className="w-5 h-5 text-[#D4AF37]" />
-                Tambah Layanan Baru
+                {editingTreatment ? 'Edit Layanan' : 'Tambah Layanan Baru'}
               </h2>
               <button 
                 type="button"
@@ -312,9 +362,11 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
                     onChange={handleInputChange}
                     className="w-full bg-[#22252C] border border-white/10 rounded-xl px-4 py-3 font-medium text-xs text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20 focus:border-[#D4AF37] transition-colors cursor-pointer"
                   >
-                    <option value="Hair Care">Hair Care</option>
-                    <option value="Reflexology">Reflexology</option>
-                    <option value="Body Massage">Body Massage</option>
+                    {availableCategories.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -397,7 +449,7 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
                       : 'bg-[#D4AF37] text-[#0F1012] hover:bg-[#E5C158] cursor-pointer'
                   }`}
                 >
-                  {isSaving ? 'Menyimpan...' : 'Simpan Layanan'}
+                  {isSaving ? 'Menyimpan...' : editingTreatment ? 'Simpan Perubahan' : 'Simpan Layanan'}
                 </button>
               </div>
             </form>
